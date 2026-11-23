@@ -29,7 +29,6 @@ export function useProblemSubmitter({
     onSubmitStart,
     onSubmitEnd,
 } : AssessmentProblemSubmitterOptions) : UseProblemSubmitterReturn {
-    const setIsRunning = useTraceStore((state) => state.setIsRunning);
     const inFlightSubmission = useRef<Promise<SubmissionResult> | null>(null);
 
     const submit = (): Promise<SubmissionResult> => {
@@ -41,7 +40,6 @@ export function useProblemSubmitter({
 
         const submissionPromise = Promise.resolve().then(async () => {
             try {
-                setIsRunning(true);
                 onSubmitStart?.();
 
                 const result = await requestSubmit({
@@ -73,7 +71,6 @@ export function useProblemSubmitter({
                 onSubmitEnd?.(submissionResult);
                 return submissionResult;
             } finally {
-                setIsRunning(false);
                 setExecutionStatus("idle");
                 inFlightSubmission.current = null;
             }

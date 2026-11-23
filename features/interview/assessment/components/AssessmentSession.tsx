@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useEditorSettings } from "@/components/code-editor/hooks/use-editor-settings";
 import { AssessmentNav } from "@/features/interview/assessment/components/AssessmentNav";
@@ -18,6 +18,11 @@ import { useProblemSubmitter } from "@/features/interview/assessment/hooks/use-p
 import type { ExecutionStatus } from "@/features/practice/problem-page/types";
 import { useAssessmentEditor } from "@/features/interview/assessment/hooks/use-assessment-editor";
 import { SubmissionOverlay } from "@/features/practice/problem-page/code-editor/components/submission-overlay";
+import {
+  selectHasIncorrectSubmission,
+  selectUnsubmittedProblemCount,
+  useAssessmentStore,
+} from "@/features/interview/assessment/stores/use-assessment-store";
 
 const EMPTY_STARTER_CODE_MAP = {};
 
@@ -45,6 +50,27 @@ export default function AssessmentSession({
   >(null);
   const [submissionRefreshKey, setSubmissionRefreshKey] = useState(0);
 
+  const problemIds = useMemo(() => problems.map(({ id }) => id), [problems]);
+  const initializeAssessment = useAssessmentStore(
+    (state) => state.initializeAssessment,
+  );
+  const setProblemSubmission = useAssessmentStore(
+    (state) => state.setProblemSubmission,
+  );
+  const resetAssessment = useAssessmentStore(
+    (state) => state.resetAssessment,
+  );
+  const unsubmittedProblemCount = useAssessmentStore(
+    selectUnsubmittedProblemCount,
+  );
+  const hasIncorrectSubmission = useAssessmentStore(
+    selectHasIncorrectSubmission,
+  );
+
+  useEffect(() => {
+    initializeAssessment(sessionId, problemIds);
+  }, [initializeAssessment, problemIds, sessionId]);
+
   const currentProblem = problems[currentProblemIndex];
   const {
     code,
@@ -68,9 +94,29 @@ export default function AssessmentSession({
     setExecutionStatus,
     onSubmitStart: () => {
       setSubmissionStatus(null);
+      if (currentProblem) {
+        setProblemSubmission(currentProblem.id, { status: "submitting" });
+      }
     },
     onSubmitEnd: (result) => {
       setSubmissionStatus(result.success ? "success" : "failure");
+      if (currentProblem) {
+        setProblemSubmission(
+          currentProblem.id,
+          result.recorded && result.executionId
+            ? {
+                status: "submitted",
+                executionId: result.executionId,
+                verdict: result.verdict ?? "Unknown",
+                passed: result.passed ?? 0,
+                total: result.total ?? 0,
+              }
+            : {
+                status: "error",
+                message: result.error ?? "Submission could not be recorded.",
+              },
+        );
+      }
       if (result.recorded) {
         setSubmissionRefreshKey((key) => key + 1);
       }
@@ -102,6 +148,7 @@ export default function AssessmentSession({
 
     try {
       await requestAbandonSession(sessionId);
+      resetAssessment();
       router.replace("/interview");
     } catch (error) {
       console.error("Failed to abandon assessment:", error);
@@ -119,8 +166,17 @@ export default function AssessmentSession({
       await requestTimeoutSession(sessionId);
     } catch (error) {
       console.error("Failed to mark assessment session as timed out:", error);
+    } finally {
+      resetAssessment();
     }
-  }, [sessionId]);
+    router.replace("/interview");
+  }, [router, sessionId]);
+
+  const finishAssessment = async () => {
+    resetAssessment();
+
+    router.replace("/interview");
+  };
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden">
@@ -167,9 +223,10 @@ export default function AssessmentSession({
       />
       <FinishAssessmentModal
         open={finishOpen}
-        problemCount={problems.length}
+        problemCount={unsubmittedProblemCount}
+        hasIncorrectSubmission={hasIncorrectSubmission}
         onCancel={() => setFinishOpen(false)}
-        onConfirm={() => router.replace("/interview")}
+        onConfirm={finishAssessment}
       />
       <EditorSettingsModal
         open={settingsOpen}

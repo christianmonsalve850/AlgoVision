@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 interface FinishAssessmentModalProps {
   open: boolean;
   problemCount: number;
+  hasIncorrectSubmission: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -10,6 +11,7 @@ interface FinishAssessmentModalProps {
 export default function FinishAssessmentModal({
   open,
   problemCount,
+  hasIncorrectSubmission,
   onCancel,
   onConfirm,
 }: FinishAssessmentModalProps) {
@@ -38,6 +40,11 @@ export default function FinishAssessmentModal({
         <p className="text-sm leading-6 text-muted-foreground">
           You have {remainingLabel} remaining.
         </p>
+        {hasIncorrectSubmission && (
+          <p className="mt-2 text-sm leading-6 text-amber-600 dark:text-amber-400">
+            One or more submitted problems have not been accepted.
+          </p>
+        )}
         <div className="mt-6 flex justify-end gap-2">
           <button
             type="button"
