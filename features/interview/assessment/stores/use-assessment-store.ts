@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 export type AssessmentProblemSubmission =
   | { status: "not_submitted" }
@@ -49,32 +50,34 @@ const initialAssessmentState = {
   submissionsByProblemId: {},
 };
 
-export const useAssessmentStore = create<AssessmentState>((set) => ({
-  ...initialAssessmentState,
-  initializeAssessment: (sessionId, problemIds) =>
-    set((state) => {
-      const submissionsByProblemId = problemIds.reduce<
-        Record<string, AssessmentProblemSubmission>
-      >((submissions, problemId) => {
-        const existingSubmission =
-          state.sessionId === sessionId
-            ? state.submissionsByProblemId[problemId]
-            : undefined;
+export const useAssessmentStore = create<AssessmentState>()(
+  persist(
+    (set) => ({
+      ...initialAssessmentState,
+      initializeAssessment: (sessionId, problemIds) =>
+        set((state) => {
+          const submissionsByProblemId = problemIds.reduce<
+            Record<string, AssessmentProblemSubmission>
+          >((submissions, problemId) => {
+            const existingSubmission =
+              state.sessionId === sessionId
+                ? state.submissionsByProblemId[problemId]
+                : undefined;
 
-        submissions[problemId] =
-          existingSubmission?.status === "submitting"
-            ? { status: "not_submitted" }
-            : (existingSubmission ?? { status: "not_submitted" });
-        return submissions;
-      }, {});
+            submissions[problemId] =
+              existingSubmission?.status === "submitting"
+                ? { status: "not_submitted" }
+                : (existingSubmission ?? { status: "not_submitted" });
+            return submissions;
+          }, {});
 
-      return {
-        sessionId,
-        problemIds,
-        submissionsByProblemId,
-      };
-    }),
-    setProblemSubmission: (problemId, submission) =>
+          return {
+            sessionId,
+            problemIds,
+            submissionsByProblemId,
+          };
+        }),
+      setProblemSubmission: (problemId, submission) =>
         set((state) => ({
           submissionsByProblemId: {
             ...state.submissionsByProblemId,
@@ -82,4 +85,32 @@ export const useAssessmentStore = create<AssessmentState>((set) => ({
           },
         })),
       resetAssessment: () => set(initialAssessmentState),
-}));
+    }),
+    {
+      name: "assessment-session-state",
+      storage: createJSONStorage(() => window.sessionStorage),
+      skipHydration: true,
+    },
+  ),
+);
+
+export async function clearAssessmentSessionData(
+  sessionId: string,
+): Promise<void> {
+  useAssessmentStore.getState().resetAssessment();
+  await useAssessmentStore.persist.clearStorage();
+
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  const draftPrefix = `session:${sessionId}:problem:`;
+  for (const storage of [window.sessionStorage, window.localStorage]) {
+    for (let index = storage.length - 1; index >= 0; index -= 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(draftPrefix)) {
+        storage.removeItem(key);
+      }
+    }
+  }
+}

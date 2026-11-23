@@ -54,6 +54,15 @@ export function useAssessmentEditor({
     }, 400);
   };
 
+  useEffect(
+    () => () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+      }
+    },
+    [],
+  );
+
   return {
     code,
     language,

@@ -21,6 +21,7 @@ import { SubmissionOverlay } from "@/features/practice/problem-page/code-editor/
 import {
   selectHasIncorrectSubmission,
   selectUnsubmittedProblemCount,
+  clearAssessmentSessionData,
   useAssessmentStore,
 } from "@/features/interview/assessment/stores/use-assessment-store";
 
@@ -49,6 +50,7 @@ export default function AssessmentSession({
     "success" | "failure" | null
   >(null);
   const [submissionRefreshKey, setSubmissionRefreshKey] = useState(0);
+  const [isAssessmentStateReady, setIsAssessmentStateReady] = useState(false);
 
   const problemIds = useMemo(() => problems.map(({ id }) => id), [problems]);
   const initializeAssessment = useAssessmentStore(
@@ -56,9 +58,6 @@ export default function AssessmentSession({
   );
   const setProblemSubmission = useAssessmentStore(
     (state) => state.setProblemSubmission,
-  );
-  const resetAssessment = useAssessmentStore(
-    (state) => state.resetAssessment,
   );
   const unsubmittedProblemCount = useAssessmentStore(
     selectUnsubmittedProblemCount,
@@ -68,7 +67,27 @@ export default function AssessmentSession({
   );
 
   useEffect(() => {
-    initializeAssessment(sessionId, problemIds);
+    let isActive = true;
+    setIsAssessmentStateReady(false);
+
+    void Promise.resolve(useAssessmentStore.persist.rehydrate())
+      .then(() => {
+        if (isActive) {
+          initializeAssessment(sessionId, problemIds);
+          setIsAssessmentStateReady(true);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to restore assessment submissions:", error);
+        if (isActive) {
+          initializeAssessment(sessionId, problemIds);
+          setIsAssessmentStateReady(true);
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
   }, [initializeAssessment, problemIds, sessionId]);
 
   const currentProblem = problems[currentProblemIndex];
@@ -148,7 +167,11 @@ export default function AssessmentSession({
 
     try {
       await requestAbandonSession(sessionId);
-      resetAssessment();
+      try {
+        await clearAssessmentSessionData(sessionId);
+      } catch (error) {
+        console.error("Failed to clear abandoned assessment data:", error);
+      }
       router.replace("/interview");
     } catch (error) {
       console.error("Failed to abandon assessment:", error);
@@ -167,14 +190,21 @@ export default function AssessmentSession({
     } catch (error) {
       console.error("Failed to mark assessment session as timed out:", error);
     } finally {
-      resetAssessment();
+      try {
+        await clearAssessmentSessionData(sessionId);
+      } catch (error) {
+        console.error("Failed to clear timed-out assessment data:", error);
+      }
     }
     router.replace("/interview");
   }, [router, sessionId]);
 
   const finishAssessment = async () => {
-    resetAssessment();
-
+    try {
+      await clearAssessmentSessionData(sessionId);
+    } catch (error) {
+      console.error("Failed to clear completed assessment data:", error);
+    }
     router.replace("/interview");
   };
 
@@ -222,7 +252,7 @@ export default function AssessmentSession({
         error={abandonError}
       />
       <FinishAssessmentModal
-        open={finishOpen}
+        open={finishOpen && isAssessmentStateReady}
         problemCount={unsubmittedProblemCount}
         hasIncorrectSubmission={hasIncorrectSubmission}
         onCancel={() => setFinishOpen(false)}
