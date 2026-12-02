@@ -62,3 +62,7 @@ export interface RequestStartSessionOptions {
 export type StartSessionResponse = {
   sessionId: string;
 };
+
+export type SessionRouteContext = {
+  params: Promise<{ sessionId: string }>;
+};

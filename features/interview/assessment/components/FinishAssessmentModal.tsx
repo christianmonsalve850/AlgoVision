@@ -4,6 +4,8 @@ interface FinishAssessmentModalProps {
   open: boolean;
   problemCount: number;
   hasIncorrectSubmission: boolean;
+  isSubmitting: boolean;
+  error: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -12,6 +14,8 @@ export default function FinishAssessmentModal({
   open,
   problemCount,
   hasIncorrectSubmission,
+  isSubmitting,
+  error,
   onCancel,
   onConfirm,
 }: FinishAssessmentModalProps) {
@@ -45,20 +49,27 @@ export default function FinishAssessmentModal({
             One or more submitted problems have not been accepted.
           </p>
         )}
+        {error && (
+          <p role="alert" className="mt-2 text-sm leading-6 text-destructive">
+            {error}
+          </p>
+        )}
         <div className="mt-6 flex justify-end gap-2">
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onCancel}
-            className="h-10 rounded-md px-4 text-sm transition-colors hover:bg-muted"
+            className="h-10 rounded-md px-4 text-sm transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
           >
             Continue assessment
           </button>
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onConfirm}
-            className="h-10 rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-500"
+            className="h-10 rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Finish Assessment
+            {isSubmitting ? "Finalizing..." : "Finish Assessment"}
           </button>
         </div>
       </motion.div>

@@ -13,6 +13,7 @@ import {
   requestAbandonSession,
   requestTimeoutSession,
 } from "@/features/interview/services/request-abandon-session";
+import { requestFinalizeSession } from "@/features/interview/services/request-finalize-session";
 import EditorSettingsModal from "@/components/code-editor/EditorSettingsModal";
 import { useProblemSubmitter } from "@/features/interview/assessment/hooks/use-problem-submitter";
 import type { ExecutionStatus } from "@/features/practice/problem-page/types";
@@ -39,6 +40,8 @@ export default function AssessmentSession({
   const router = useRouter();
   const [quitOpen, setQuitOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
+  const [isFinalizing, setIsFinalizing] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
   const [currentProblemIndex, setCurrentProblemIndex] = useState(0);
   const [isAbandoning, setIsAbandoning] = useState(false);
   const [abandonError, setAbandonError] = useState<string | null>(null);
@@ -200,12 +203,26 @@ export default function AssessmentSession({
   }, [router, sessionId]);
 
   const finishAssessment = async () => {
-    try {
-      await clearAssessmentSessionData(sessionId);
-    } catch (error) {
-      console.error("Failed to clear completed assessment data:", error);
+    if (isFinalizing) {
+      return;
     }
-    router.replace("/interview");
+
+    setIsFinalizing(true);
+    setFinishError(null);
+
+    try {
+      await requestFinalizeSession(sessionId);
+      await clearAssessmentSessionData(sessionId);
+      router.replace("/interview");
+    } catch (error) {
+      console.error("Failed to finalize assessment:", error);
+      setFinishError(
+        error instanceof Error
+          ? error.message
+          : "Could not finish the assessment. Please try again.",
+      );
+      setIsFinalizing(false);
+    }
   };
 
   return (
@@ -255,6 +272,8 @@ export default function AssessmentSession({
         open={finishOpen && isAssessmentStateReady}
         problemCount={unsubmittedProblemCount}
         hasIncorrectSubmission={hasIncorrectSubmission}
+        isSubmitting={isFinalizing}
+        error={finishError}
         onCancel={() => setFinishOpen(false)}
         onConfirm={finishAssessment}
       />
