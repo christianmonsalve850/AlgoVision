@@ -224,9 +224,9 @@ export async function POST(request: Request) {
           );
         }
 
-        const { error: interviewSubmissionInsertError } = await supabase
+        const { error: interviewSubmissionUpsertError } = await supabase
           .from("interview_submissions")
-          .insert({
+          .upsert({
             session_id: sessionId,
             problem_id: problemId,
             problem_order_index: problemOrderIndex,
@@ -236,28 +236,31 @@ export async function POST(request: Request) {
             execution_request_id: executionRequest.id,
             verdict: executionResult.verdict,
             results: executionResult.results,
+            submitted_at: new Date().toISOString(),
             score:
               executionResult.total > 0
                 ? Math.round(
                     (executionResult.passed / executionResult.total) * 100,
                   )
                 : 0,
+          }, {
+            onConflict: "session_id,problem_id",
           });
 
-        if (interviewSubmissionInsertError) {
-          console.error("Failed to insert submission into Supabase:", {
-            code: interviewSubmissionInsertError.code,
-            message: interviewSubmissionInsertError.message,
-            details: interviewSubmissionInsertError.details,
-            hint: interviewSubmissionInsertError.hint,
+        if (interviewSubmissionUpsertError) {
+          console.error("Failed to upsert submission into Supabase:", {
+            code: interviewSubmissionUpsertError.code,
+            message: interviewSubmissionUpsertError.message,
+            details: interviewSubmissionUpsertError.details,
+            hint: interviewSubmissionUpsertError.hint,
           });
 
           return NextResponse.json(
             {
               error: {
-                code: "INSERT_FAILED",
+                code: "UPSERT_FAILED",
                 message:
-                  "Failed to insert submission into Supabase. Check the server logs for details.",
+                  "Failed to save submission into Supabase. Check the server logs for details.",
               },
             },
             { status: 500 },

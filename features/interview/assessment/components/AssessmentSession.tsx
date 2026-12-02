@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useEditorSettings } from "@/components/code-editor/hooks/use-editor-settings";
 import { AssessmentNav } from "@/features/interview/assessment/components/AssessmentNav";
@@ -13,11 +13,18 @@ import {
   requestAbandonSession,
   requestTimeoutSession,
 } from "@/features/interview/services/request-abandon-session";
+import { requestFinalizeSession } from "@/features/interview/services/request-finalize-session";
 import EditorSettingsModal from "@/components/code-editor/EditorSettingsModal";
 import { useProblemSubmitter } from "@/features/interview/assessment/hooks/use-problem-submitter";
 import type { ExecutionStatus } from "@/features/practice/problem-page/types";
 import { useAssessmentEditor } from "@/features/interview/assessment/hooks/use-assessment-editor";
 import { SubmissionOverlay } from "@/features/practice/problem-page/code-editor/components/submission-overlay";
+import {
+  selectHasIncorrectSubmission,
+  selectUnsubmittedProblemCount,
+  clearAssessmentSessionData,
+  useAssessmentStore,
+} from "@/features/interview/assessment/stores/use-assessment-store";
 
 const EMPTY_STARTER_CODE_MAP = {};
 
@@ -33,6 +40,8 @@ export default function AssessmentSession({
   const router = useRouter();
   const [quitOpen, setQuitOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
+  const [isFinalizing, setIsFinalizing] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
   const [currentProblemIndex, setCurrentProblemIndex] = useState(0);
   const [isAbandoning, setIsAbandoning] = useState(false);
   const [abandonError, setAbandonError] = useState<string | null>(null);
@@ -44,6 +53,45 @@ export default function AssessmentSession({
     "success" | "failure" | null
   >(null);
   const [submissionRefreshKey, setSubmissionRefreshKey] = useState(0);
+  const [isAssessmentStateReady, setIsAssessmentStateReady] = useState(false);
+
+  const problemIds = useMemo(() => problems.map(({ id }) => id), [problems]);
+  const initializeAssessment = useAssessmentStore(
+    (state) => state.initializeAssessment,
+  );
+  const setProblemSubmission = useAssessmentStore(
+    (state) => state.setProblemSubmission,
+  );
+  const unsubmittedProblemCount = useAssessmentStore(
+    selectUnsubmittedProblemCount,
+  );
+  const hasIncorrectSubmission = useAssessmentStore(
+    selectHasIncorrectSubmission,
+  );
+
+  useEffect(() => {
+    let isActive = true;
+    setIsAssessmentStateReady(false);
+
+    void Promise.resolve(useAssessmentStore.persist.rehydrate())
+      .then(() => {
+        if (isActive) {
+          initializeAssessment(sessionId, problemIds);
+          setIsAssessmentStateReady(true);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to restore assessment submissions:", error);
+        if (isActive) {
+          initializeAssessment(sessionId, problemIds);
+          setIsAssessmentStateReady(true);
+        }
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [initializeAssessment, problemIds, sessionId]);
 
   const currentProblem = problems[currentProblemIndex];
   const {
@@ -68,9 +116,29 @@ export default function AssessmentSession({
     setExecutionStatus,
     onSubmitStart: () => {
       setSubmissionStatus(null);
+      if (currentProblem) {
+        setProblemSubmission(currentProblem.id, { status: "submitting" });
+      }
     },
     onSubmitEnd: (result) => {
       setSubmissionStatus(result.success ? "success" : "failure");
+      if (currentProblem) {
+        setProblemSubmission(
+          currentProblem.id,
+          result.recorded && result.executionId
+            ? {
+                status: "submitted",
+                executionId: result.executionId,
+                verdict: result.verdict ?? "Unknown",
+                passed: result.passed ?? 0,
+                total: result.total ?? 0,
+              }
+            : {
+                status: "error",
+                message: result.error ?? "Submission could not be recorded.",
+              },
+        );
+      }
       if (result.recorded) {
         setSubmissionRefreshKey((key) => key + 1);
       }
@@ -102,6 +170,11 @@ export default function AssessmentSession({
 
     try {
       await requestAbandonSession(sessionId);
+      try {
+        await clearAssessmentSessionData(sessionId);
+      } catch (error) {
+        console.error("Failed to clear abandoned assessment data:", error);
+      }
       router.replace("/interview");
     } catch (error) {
       console.error("Failed to abandon assessment:", error);
@@ -119,8 +192,38 @@ export default function AssessmentSession({
       await requestTimeoutSession(sessionId);
     } catch (error) {
       console.error("Failed to mark assessment session as timed out:", error);
+    } finally {
+      try {
+        await clearAssessmentSessionData(sessionId);
+      } catch (error) {
+        console.error("Failed to clear timed-out assessment data:", error);
+      }
     }
-  }, [sessionId]);
+    router.replace("/interview");
+  }, [router, sessionId]);
+
+  const finishAssessment = async () => {
+    if (isFinalizing) {
+      return;
+    }
+
+    setIsFinalizing(true);
+    setFinishError(null);
+
+    try {
+      await requestFinalizeSession(sessionId);
+      await clearAssessmentSessionData(sessionId);
+      router.replace("/interview");
+    } catch (error) {
+      console.error("Failed to finalize assessment:", error);
+      setFinishError(
+        error instanceof Error
+          ? error.message
+          : "Could not finish the assessment. Please try again.",
+      );
+      setIsFinalizing(false);
+    }
+  };
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden">
@@ -166,10 +269,13 @@ export default function AssessmentSession({
         error={abandonError}
       />
       <FinishAssessmentModal
-        open={finishOpen}
-        problemCount={problems.length}
+        open={finishOpen && isAssessmentStateReady}
+        problemCount={unsubmittedProblemCount}
+        hasIncorrectSubmission={hasIncorrectSubmission}
+        isSubmitting={isFinalizing}
+        error={finishError}
         onCancel={() => setFinishOpen(false)}
-        onConfirm={() => router.replace("/interview")}
+        onConfirm={finishAssessment}
       />
       <EditorSettingsModal
         open={settingsOpen}

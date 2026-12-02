@@ -17,7 +17,15 @@ export function useAssessmentEditor({
 
   useEffect(() => {
     const loadCodeTimeout = window.setTimeout(() => {
-      const savedCode = localStorage.getItem(compositeKey);
+      let savedCode = sessionStorage.getItem(compositeKey);
+
+      if (savedCode === null) {
+        savedCode = localStorage.getItem(compositeKey);
+        if (savedCode !== null) {
+          sessionStorage.setItem(compositeKey, savedCode);
+          localStorage.removeItem(compositeKey);
+        }
+      }
 
       setCode(savedCode ?? starterCodeMap[language] ?? "");
     }, 0);
@@ -28,7 +36,7 @@ export function useAssessmentEditor({
   const handleReset = () => {
     const defaultCode = starterCodeMap[language] ?? "";
     setCode(defaultCode);
-    localStorage.setItem(compositeKey, defaultCode);
+    sessionStorage.setItem(compositeKey, defaultCode);
   };
 
   const handleEditorChange = (value: string | undefined) => {
@@ -42,11 +50,18 @@ export function useAssessmentEditor({
 
     // Set new timeout for 400ms after last keystroke
     saveTimeoutRef.current = setTimeout(() => {
-      if (currentCode) {
-        localStorage.setItem(compositeKey, currentCode);
-      }
+      sessionStorage.setItem(compositeKey, currentCode);
     }, 400);
   };
+
+  useEffect(
+    () => () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+      }
+    },
+    [],
+  );
 
   return {
     code,

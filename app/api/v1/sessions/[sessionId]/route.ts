@@ -1,18 +1,23 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { SessionRouteContext } from "@/app/types/api-types";
 
-type SessionRouteContext = {
-  params: Promise<{ sessionId: string }>;
-};
-
-function isSessionStatus(
-  value: unknown,
-): value is "abandoned" | "timed_out" {
+function isSessionStatus(value: unknown): value is "abandoned" | "timed_out" {
   return value === "abandoned" || value === "timed_out";
 }
 
 export async function PATCH(request: Request, { params }: SessionRouteContext) {
   const { sessionId } = await params;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   try {
     const requestBody = await request.text();
@@ -23,7 +28,10 @@ export async function PATCH(request: Request, { params }: SessionRouteContext) {
       try {
         parsedBody = JSON.parse(requestBody);
       } catch {
-        return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+        return NextResponse.json(
+          { error: "Invalid JSON body" },
+          { status: 400 },
+        );
       }
 
       if (
@@ -38,16 +46,6 @@ export async function PATCH(request: Request, { params }: SessionRouteContext) {
         );
       }
       status = parsedBody.status;
-    }
-
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    if (userError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     if (status === "timed_out") {
@@ -117,7 +115,10 @@ export async function PATCH(request: Request, { params }: SessionRouteContext) {
       .maybeSingle();
 
     if (updateError?.code === "22P02") {
-      return NextResponse.json({ error: "Assessment session not found." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Assessment session not found." },
+        { status: 404 },
+      );
     }
 
     if (updateError) {
