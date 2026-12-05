@@ -1,5 +1,6 @@
 import type { SupportedLanguage } from "@/features/code-editor/languages";
 import type { SingleTestExecutionResult } from "@/lib/docker-runner/types";
+import { requestJson } from "@/features/interview/services/request-json";
 
 interface RequestRunTestCaseOptions {
   problemId: string;
@@ -44,32 +45,26 @@ function parseResult(value: unknown): SingleTestExecutionResult {
 export async function requestRunTestCase(
   options: RequestRunTestCaseOptions,
 ): Promise<SingleTestExecutionResult> {
-  const response = await fetch("/api/v1/interview/run", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
+  const result = await requestJson(
+    "/api/v1/interview/run",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(options),
     },
-    body: JSON.stringify(options),
-  });
-
-  const responseBody = await response.text();
-  let result: unknown;
-
-  try {
-    result = responseBody ? JSON.parse(responseBody) : null;
-  } catch {
-    throw new Error(
-      `Interview execution API returned a non-JSON response (HTTP ${response.status}): ${responseBody || "empty response body"}`,
-    );
-  }
-
-  if (!response.ok) {
-    console.error("Interview execution API request failed:", {
-      status: response.status,
-      body: result,
-    });
-    throw new Error(`HTTP error! status: ${response.status}`);
-  }
+    {
+      context: "Interview execution API",
+      onHttpError: (response, body) => {
+        console.error("Interview execution API request failed:", {
+          status: response.status,
+          body,
+        });
+      },
+      formatHttpError: (response) => `HTTP error! status: ${response.status}`,
+    },
+  );
 
   return parseResult(result);
 }
