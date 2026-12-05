@@ -1,4 +1,4 @@
-import { RecentSessionProps } from "@/features/interview/types";
+import type { RecentSessionProps } from "@/features/interview/types";
 import SessionItem from "@/features/interview/components/session-item";
 
 export default function RecentSessions({ sessions }: RecentSessionProps) {

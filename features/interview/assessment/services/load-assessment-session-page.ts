@@ -7,6 +7,7 @@ import type {
 import { isSupportedLanguage } from "@/features/code-editor/languages";
 import type { StarterCodeMap } from "@/features/practice/problem-page/problem/types";
 import { createClient } from "@/lib/supabase/server";
+import { isRecord } from "@/features/interview/utils/is-record";
 
 const VALID_DURATIONS: Duration[] = [15, 30, 45, 60];
 const VALID_PROBLEM_COUNTS = [1, 2, 3];
@@ -28,10 +29,6 @@ interface SessionConfigValues {
 
 function isDifficulty(value: unknown): value is Difficulty {
   return VALID_DIFFICULTIES.some((difficulty) => difficulty === value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function parseDifficulties(value: unknown): Difficulty[] | null {

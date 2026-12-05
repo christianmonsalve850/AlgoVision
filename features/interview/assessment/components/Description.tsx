@@ -1,5 +1,5 @@
-import { DescriptionProps } from "@/features/interview/assessment/types";
-import { Difficulty } from "@/features/interview/types";
+import type { DescriptionProps } from "@/features/interview/assessment/types";
+import type { Difficulty } from "@/features/interview/types";
 import Markdown from "react-markdown";
 
 const difficultyStyles: Record<Difficulty, string> = {

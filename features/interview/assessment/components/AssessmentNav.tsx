@@ -1,5 +1,5 @@
 import { Brand } from "@/components/layout/brand";
-import { AssessmentNavProps } from "@/features/interview/assessment/types";
+import type { AssessmentNavProps } from "@/features/interview/assessment/types";
 import { Clock3, LogOut } from "lucide-react";
 import CountdownTimer from "@/features/interview/assessment/components/CountdownTimer";
 import type { Difficulty } from "@/features/interview/types";

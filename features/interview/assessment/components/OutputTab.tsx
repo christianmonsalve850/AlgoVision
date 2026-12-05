@@ -2,10 +2,7 @@
 import { AlertCircle, ArrowDownToLine, Braces, Terminal } from "lucide-react";
 import type { OutputTabProps } from "@/features/interview/assessment/types";
 import { formatValue } from "@/features/interview/assessment/utils/format-value";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "@/features/interview/utils/is-record";
 
 const outputSections = [
   {
@@ -90,37 +87,37 @@ export default function OutputTab({
         ) : (
           <>
             {inputEntries && inputEntries.length > 0 && (
-            <section
-              aria-label="Arguments"
-              className="min-w-0 overflow-hidden rounded-lg border border-border bg-muted/15 sm:col-span-2"
-            >
-              <div className="flex items-center gap-2 border-b border-border/70 bg-muted/30 px-2.5 py-1.5">
-                <Braces
-                  className="size-3.5 text-emerald-500"
-                  aria-hidden="true"
-                />
-                <h3 className="text-xs font-medium text-foreground">
-                  Arguments
-                </h3>
-              </div>
-              <dl className="grid gap-1.5 p-2 sm:grid-cols-2">
-                {inputEntries.map(([name, value]) => (
-                  <div
-                    key={name}
-                    className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-2 rounded-md border border-border/60 bg-background/50 px-2 py-1"
-                  >
-                    <dt className="truncate font-mono text-[11px] font-medium text-muted-foreground">
-                      {name}
-                    </dt>
-                    <dd className="min-w-0">
-                      <code className="block max-w-full overflow-x-auto whitespace-nowrap font-mono text-xs leading-4 text-foreground">
-                        {formatValue(value)}
-                      </code>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
+              <section
+                aria-label="Arguments"
+                className="min-w-0 overflow-hidden rounded-lg border border-border bg-muted/15 sm:col-span-2"
+              >
+                <div className="flex items-center gap-2 border-b border-border/70 bg-muted/30 px-2.5 py-1.5">
+                  <Braces
+                    className="size-3.5 text-emerald-500"
+                    aria-hidden="true"
+                  />
+                  <h3 className="text-xs font-medium text-foreground">
+                    Arguments
+                  </h3>
+                </div>
+                <dl className="grid gap-1.5 p-2 sm:grid-cols-2">
+                  {inputEntries.map(([name, value]) => (
+                    <div
+                      key={name}
+                      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-2 rounded-md border border-border/60 bg-background/50 px-2 py-1"
+                    >
+                      <dt className="truncate font-mono text-[11px] font-medium text-muted-foreground">
+                        {name}
+                      </dt>
+                      <dd className="min-w-0">
+                        <code className="block max-w-full overflow-x-auto whitespace-nowrap font-mono text-xs leading-4 text-foreground">
+                          {formatValue(value)}
+                        </code>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
             )}
             {visibleOutputSections.map(({ label, key, Icon }) => (
               <section

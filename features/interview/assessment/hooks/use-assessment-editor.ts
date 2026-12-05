@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import {
+import type {
   UseAssessmentEditorOptions,
   UseAssessmentEditorReturn,
 } from "@/features/interview/assessment/types";
