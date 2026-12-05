@@ -1,4 +1,5 @@
 import { requestJson } from "@/features/interview/services/request-json";
+import { isRecord } from "@/features/interview/utils/is-record";
 
 interface FinalizationResult {
   sessionId: string;
@@ -7,10 +8,6 @@ interface FinalizationResult {
   unsubmittedCount: number;
   score: number;
   alreadyFinalized: boolean;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isFinalizationResult(value: unknown): value is FinalizationResult {

@@ -46,13 +46,13 @@ export default function TestcaseTab({
 
   const runTestCase = useCallback(() => {
     try {
-      const input = Object.fromEntries(
+      const input: Record<string, unknown> = Object.fromEntries(
         functionParameters.map((parameter) => [
           parameter,
-          JSON.parse(inputValues[parameter] ?? "null") as unknown,
+          JSON.parse(inputValues[parameter] ?? "null"),
         ]),
       );
-      const parsedExpectedOutput = JSON.parse(expectedOutput) as unknown;
+      const parsedExpectedOutput: unknown = JSON.parse(expectedOutput);
       setValidationError(null);
       onRunTestCase(input, parsedExpectedOutput);
     } catch (error) {

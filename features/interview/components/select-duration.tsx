@@ -1,4 +1,4 @@
-import { SelectDurationProps } from "@/features/interview/types";
+import type { SelectDurationProps } from "@/features/interview/types";
 
 export default function SelectDuration({
   icon: Icon,

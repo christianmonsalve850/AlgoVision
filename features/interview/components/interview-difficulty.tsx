@@ -1,4 +1,4 @@
-import { InterviewDifficultyProps } from "@/features/interview/types";
+import type { InterviewDifficultyProps } from "@/features/interview/types";
 
 export default function InterviewDifficulty({
   difficulty,

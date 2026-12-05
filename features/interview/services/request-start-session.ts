@@ -1,9 +1,6 @@
 import type { RequestStartSessionOptions, StartSessionResponse } from "@/app/types/api-types";
 import { requestJson } from "@/features/interview/services/request-json";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "@/features/interview/utils/is-record";
 
 export async function requestStartSession({
   difficulties,

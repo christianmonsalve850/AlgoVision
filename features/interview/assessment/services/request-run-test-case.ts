@@ -1,6 +1,7 @@
 import type { SupportedLanguage } from "@/features/code-editor/languages";
 import type { SingleTestExecutionResult } from "@/lib/docker-runner/types";
 import { requestJson } from "@/features/interview/services/request-json";
+import { isRecord } from "@/features/interview/utils/is-record";
 
 interface RequestRunTestCaseOptions {
   problemId: string;
@@ -8,10 +9,6 @@ interface RequestRunTestCaseOptions {
   sourceCode: string;
   input: Record<string, unknown> | unknown[];
   expectedOutput: unknown;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function parseResult(value: unknown): SingleTestExecutionResult {
