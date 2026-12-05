@@ -1,3 +1,5 @@
+import { requestJson } from "@/features/interview/services/request-json";
+
 interface FinalizationResult {
   sessionId: string;
   status: "completed";
@@ -26,29 +28,20 @@ function isFinalizationResult(value: unknown): value is FinalizationResult {
 export async function requestFinalizeSession(
   sessionId: string,
 ): Promise<FinalizationResult> {
-  const response = await fetch(
+  const result = await requestJson(
     `/api/v1/sessions/${encodeURIComponent(sessionId)}/finalize`,
     { method: "POST" },
+    {
+      context: "Session finalization API",
+      formatHttpError: (response, body) => {
+        const errorMessage = isRecord(body) ? body.error : undefined;
+        return typeof errorMessage === "string"
+          ? errorMessage
+          : `Failed to finalize assessment (HTTP ${response.status}).`;
+      },
+      includeBodyInParseError: false,
+    },
   );
-  const responseBody = await response.text();
-
-  let result: unknown;
-  try {
-    result = responseBody ? JSON.parse(responseBody) : null;
-  } catch {
-    throw new Error(
-      `Session finalization API returned a non-JSON response (HTTP ${response.status}).`,
-    );
-  }
-
-  if (!response.ok) {
-    const errorMessage = isRecord(result) ? result.error : undefined;
-    throw new Error(
-      typeof errorMessage === "string"
-        ? errorMessage
-        : `Failed to finalize assessment (HTTP ${response.status}).`,
-    );
-  }
 
   if (!isFinalizationResult(result)) {
     throw new Error("Session finalization API returned an invalid response.");

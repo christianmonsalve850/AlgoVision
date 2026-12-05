@@ -1,5 +1,6 @@
 import type { SubmissionExecutionSummary } from "@/app/types/api-types";
 import { parseSubmissionSummary } from "@/lib/api-response-parsers";
+import { requestJson } from "@/features/interview/services/request-json";
 
 interface RequestSubmitOptions {
   sessionId: string;
@@ -10,34 +11,28 @@ interface RequestSubmitOptions {
 };
 
 export async function requestSubmit(
-    options: RequestSubmitOptions
+  options: RequestSubmitOptions,
 ): Promise<SubmissionExecutionSummary> {
-  const response = await fetch("/api/v1/interview/submit", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
+  const result = await requestJson(
+    "/api/v1/interview/submit",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(options),
     },
-    body: JSON.stringify(options),
-  });
-
-  const responseBody = await response.text();
-  let result: unknown;
-
-  try {
-    result = responseBody ? JSON.parse(responseBody) : null;
-  } catch {
-    throw new Error(
-      `Interview execution API returned a non-JSON response (HTTP ${response.status}): ${responseBody || "empty response body"}`,
-    );
-  }
-
-  if (!response.ok) {
-    console.error("Interview execution API request failed:", {
-      status: response.status,
-      body: result,
-    });
-    throw new Error(`HTTP error! status: ${response.status}`);
-  }
+    {
+      context: "Interview execution API",
+      onHttpError: (response, body) => {
+        console.error("Interview execution API request failed:", {
+          status: response.status,
+          body,
+        });
+      },
+      formatHttpError: (response) => `HTTP error! status: ${response.status}`,
+    },
+  );
 
   return parseSubmissionSummary(result);
 }
