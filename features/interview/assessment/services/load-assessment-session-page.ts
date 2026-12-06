@@ -8,10 +8,14 @@ import { isSupportedLanguage } from "@/features/code-editor/languages";
 import type { StarterCodeMap } from "@/features/practice/problem-page/problem/types";
 import { createClient } from "@/lib/supabase/server";
 import { isRecord } from "@/features/interview/utils/is-record";
+import {
+  isAssessmentDifficulty,
+  parseAssessmentDifficulties,
+} from "@/features/interview/assessment/utils/parse-assessment-difficulties";
+import { isAssessmentSessionExpired } from "@/features/interview/assessment/utils/is-assessment-session-expired";
 
 const VALID_DURATIONS: Duration[] = [15, 30, 45, 60];
 const VALID_PROBLEM_COUNTS = [1, 2, 3];
-const VALID_DIFFICULTIES: Difficulty[] = ["Easy", "Medium", "Hard"];
 
 interface AssessmentSessionConfig {
   duration: Duration;
@@ -25,32 +29,6 @@ interface SessionConfigValues {
   problem_count: unknown;
   difficulties: unknown;
   language: unknown;
-}
-
-function isDifficulty(value: unknown): value is Difficulty {
-  return VALID_DIFFICULTIES.some((difficulty) => difficulty === value);
-}
-
-function parseDifficulties(value: unknown): Difficulty[] | null {
-  let parsedValue = value;
-
-  if (typeof parsedValue === "string") {
-    try {
-      parsedValue = JSON.parse(parsedValue);
-    } catch {
-      return null;
-    }
-  }
-
-  if (parsedValue === null) {
-    return [];
-  }
-
-  if (Array.isArray(parsedValue) && parsedValue.every(isDifficulty)) {
-    return parsedValue;
-  }
-
-  return null;
 }
 
 function parseAssessmentSessionConfig(
@@ -68,7 +46,7 @@ function parseAssessmentSessionConfig(
   const problemCount = VALID_PROBLEM_COUNTS.find(
     (value) => value === storedProblemCount,
   );
-  const difficulties = parseDifficulties(values.difficulties);
+  const difficulties = parseAssessmentDifficulties(values.difficulties);
   const language = isSupportedLanguage(values.language)
     ? values.language
     : null;
@@ -100,10 +78,9 @@ function parseProblemRow(
     throw new Error("An assessment problem had an invalid format.");
   }
 
-  const difficulty =
-    typeof value.difficulty === "string"
-      ? VALID_DIFFICULTIES.find((candidate) => candidate === value.difficulty)
-      : undefined;
+  const difficulty = isAssessmentDifficulty(value.difficulty)
+    ? value.difficulty
+    : undefined;
 
   if (
     typeof value.id !== "string" ||
@@ -296,17 +273,11 @@ export async function loadAssessmentSessionPage(
     return null;
   }
 
-  const sessionStartTime = Date.parse(session.started_at);
   const sessionDurationMinutes = Number(session.duration);
-  const sessionExpiryTime =
-    sessionStartTime + sessionDurationMinutes * 60_000;
 
   if (
     session.status === "in_progress" &&
-    Number.isFinite(sessionStartTime) &&
-    Number.isFinite(sessionDurationMinutes) &&
-    sessionDurationMinutes > 0 &&
-    Date.now() >= sessionExpiryTime
+    isAssessmentSessionExpired(session.started_at, sessionDurationMinutes)
   ) {
     const { error: timeoutError } = await supabase
       .from("sessions")

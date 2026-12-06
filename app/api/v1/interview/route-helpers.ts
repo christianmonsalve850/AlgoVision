@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
+import type { AssessmentSessionResults } from "@/features/interview/assessment/types";
+import { parseAssessmentDifficulties } from "@/features/interview/assessment/utils/parse-assessment-difficulties";
+import { isAssessmentSessionExpired } from "@/features/interview/assessment/utils/is-assessment-session-expired";
+import type { Duration } from "@/features/interview/types";
 import { createClient } from "@/lib/supabase/server";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
+const VALID_DURATIONS: readonly Duration[] = [15, 30, 45, 60];
+const VALID_PROBLEM_COUNTS = [1, 2, 3];
 
 export interface InterviewRequestBase {
   problemId: string;
@@ -17,6 +23,106 @@ type Result<T> = { ok: true; value: T } | { ok: false; response: NextResponse };
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+type SessionResultsValidation =
+  | { ok: true; value: AssessmentSessionResults }
+  | { ok: false; reason: "not_completed" | "invalid" };
+
+function parseNumber(value: unknown): number | null {
+  if (
+    typeof value !== "number" &&
+    (typeof value !== "string" || value.trim() === "")
+  ) {
+    return null;
+  }
+
+  const parsedValue = Number(value);
+  return Number.isFinite(parsedValue) ? parsedValue : null;
+}
+
+export function validateCompletedSessionResults(
+  value: unknown,
+): SessionResultsValidation {
+  if (!isRecord(value)) {
+    return { ok: false, reason: "invalid" };
+  }
+
+  if (value.status !== "completed") {
+    return { ok: false, reason: "not_completed" };
+  }
+
+  const difficulties = parseAssessmentDifficulties(value.difficulties);
+  const durationValue = parseNumber(value.duration);
+  const problemCount = parseNumber(value.problem_count);
+  const submittedCount = parseNumber(value.submitted_count);
+  const score = parseNumber(value.score);
+  const duration = VALID_DURATIONS.find(
+    (validDuration) => validDuration === durationValue,
+  );
+
+  if (
+    difficulties === null ||
+    duration === undefined ||
+    problemCount === null ||
+    !Number.isInteger(problemCount) ||
+    !VALID_PROBLEM_COUNTS.includes(problemCount) ||
+    submittedCount === null ||
+    !Number.isInteger(submittedCount) ||
+    submittedCount < 0 ||
+    submittedCount > problemCount ||
+    score === null ||
+    score < 0 ||
+    score > 100
+  ) {
+    return { ok: false, reason: "invalid" };
+  }
+
+  return {
+    ok: true,
+    value: {
+      score,
+      difficulty: difficulties.length > 0 ? difficulties.join(", ") : "Random",
+      duration,
+      problemsSolved: submittedCount,
+      totalProblems: problemCount,
+    },
+  };
+}
+
+export function getAssessmentTimeoutStatus(
+  value: unknown,
+  now = Date.now(),
+): "already_timed_out" | "expired" | "not_expired" {
+  if (!isRecord(value)) {
+    return "not_expired";
+  }
+
+  if (value.status === "timed_out") {
+    return "already_timed_out";
+  }
+
+  if (value.status !== "in_progress") {
+    return "not_expired";
+  }
+
+  const durationMinutes = parseNumber(value.duration);
+
+  if (
+    typeof value.started_at !== "string" ||
+    durationMinutes === null ||
+    !isAssessmentSessionExpired(value.started_at, durationMinutes, now)
+  ) {
+    return "not_expired";
+  }
+
+  return "expired";
+}
+
+function isSessionStatus(
+  value: unknown,
+): value is "abandoned" | "timed_out" {
+  return value === "abandoned" || value === "timed_out";
 }
 
 export function isInterviewRequestBase(
@@ -60,6 +166,40 @@ export async function parseRequestBody<T>(
   }
 
   return { ok: true, value: body };
+}
+
+export async function parseSessionStatusRequest(
+  request: Request,
+): Promise<Result<"abandoned" | "timed_out">> {
+  const requestBody = await request.text();
+  if (requestBody.length === 0) {
+    return { ok: true, value: "abandoned" };
+  }
+
+  let parsedBody: unknown;
+  try {
+    parsedBody = JSON.parse(requestBody);
+  } catch {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Invalid JSON body" },
+        { status: 400 },
+      ),
+    };
+  }
+
+  if (!isRecord(parsedBody) || !isSessionStatus(parsedBody.status)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Missing or invalid session status." },
+        { status: 400 },
+      ),
+    };
+  }
+
+  return { ok: true, value: parsedBody.status };
 }
 
 export function validateInterviewLanguage(

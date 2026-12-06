@@ -1,59 +1,118 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { SessionRouteContext } from "@/app/types/api-types";
+import {
+  authenticateInterviewRequest,
+  getAssessmentTimeoutStatus,
+  parseSessionStatusRequest,
+  validateCompletedSessionResults,
+} from "@/app/api/v1/interview/route-helpers";
+import type { SessionRouteContext } from "@/app/types/api-types";
 
-function isSessionStatus(value: unknown): value is "abandoned" | "timed_out" {
-  return value === "abandoned" || value === "timed_out";
+export async function GET(
+  _request: Request,
+  { params }: SessionRouteContext,
+) {
+  const { sessionId } = await params;
+
+  try {
+    const auth = await authenticateInterviewRequest();
+    if (!auth.ok) {
+      return auth.response;
+    }
+    const { supabase, userId } = auth.value;
+
+    const { data: session, error: sessionError } = await supabase
+      .from("sessions")
+      .select(
+        "status, score, difficulties, duration, problem_count, submitted_count",
+      )
+      .eq("id", sessionId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (sessionError?.code === "22P02") {
+      return NextResponse.json(
+        { error: "Assessment session not found." },
+        { status: 404 },
+      );
+    }
+
+    if (sessionError) {
+      console.error("Failed to load assessment session results:", {
+        code: sessionError.code,
+        message: sessionError.message,
+        details: sessionError.details,
+        hint: sessionError.hint,
+        sessionId,
+        userId,
+      });
+      return NextResponse.json(
+        { error: "Failed to load assessment session results." },
+        { status: 500 },
+      );
+    }
+
+    if (!session) {
+      return NextResponse.json(
+        { error: "Assessment session not found." },
+        { status: 404 },
+      );
+    }
+
+    const result = validateCompletedSessionResults(session);
+    if (!result.ok && result.reason === "not_completed") {
+      return NextResponse.json(
+        { error: "Assessment session is not completed." },
+        { status: 409 },
+      );
+    }
+
+    if (!result.ok) {
+      console.error("Completed assessment session has invalid result data:", {
+        sessionId,
+        userId,
+      });
+      return NextResponse.json(
+        { error: "Completed assessment session has invalid result data." },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json(result.value, {
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (error) {
+    console.error("Unexpected error while loading assessment session results:", {
+      sessionId,
+      error,
+    });
+    return NextResponse.json(
+      { error: "Failed to load assessment session results." },
+      { status: 500 },
+    );
+  }
 }
 
 export async function PATCH(request: Request, { params }: SessionRouteContext) {
   const { sessionId } = await params;
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await authenticateInterviewRequest();
+  if (!auth.ok) {
+    return auth.response;
   }
+  const { supabase, userId } = auth.value;
 
   try {
-    const requestBody = await request.text();
-    let status: "abandoned" | "timed_out" = "abandoned";
-
-    if (requestBody.length > 0) {
-      let parsedBody: unknown;
-      try {
-        parsedBody = JSON.parse(requestBody);
-      } catch {
-        return NextResponse.json(
-          { error: "Invalid JSON body" },
-          { status: 400 },
-        );
-      }
-
-      if (
-        typeof parsedBody !== "object" ||
-        parsedBody === null ||
-        !("status" in parsedBody) ||
-        !isSessionStatus(parsedBody.status)
-      ) {
-        return NextResponse.json(
-          { error: "Missing or invalid session status." },
-          { status: 400 },
-        );
-      }
-      status = parsedBody.status;
+    const parsedRequest = await parseSessionStatusRequest(request);
+    if (!parsedRequest.ok) {
+      return parsedRequest.response;
     }
+    const status = parsedRequest.value;
 
     if (status === "timed_out") {
       const { data: currentSession, error: lookupError } = await supabase
         .from("sessions")
         .select("id, status, started_at, duration")
         .eq("id", sessionId)
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .maybeSingle();
 
       if (lookupError?.code === "22P02") {
@@ -83,21 +142,12 @@ export async function PATCH(request: Request, { params }: SessionRouteContext) {
         );
       }
 
-      if (currentSession.status === "timed_out") {
+      const timeoutStatus = getAssessmentTimeoutStatus(currentSession);
+      if (timeoutStatus === "already_timed_out") {
         return NextResponse.json({ sessionId: currentSession.id });
       }
 
-      const startTime = Date.parse(currentSession.started_at);
-      const durationMinutes = Number(currentSession.duration);
-      const expiryTime = startTime + durationMinutes * 60_000;
-
-      if (
-        currentSession.status !== "in_progress" ||
-        !Number.isFinite(startTime) ||
-        !Number.isFinite(durationMinutes) ||
-        durationMinutes <= 0 ||
-        Date.now() < expiryTime
-      ) {
+      if (timeoutStatus !== "expired") {
         return NextResponse.json(
           { error: "Assessment session has not timed out." },
           { status: 409 },
@@ -109,7 +159,7 @@ export async function PATCH(request: Request, { params }: SessionRouteContext) {
       .from("sessions")
       .update({ status })
       .eq("id", sessionId)
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .eq("status", "in_progress")
       .select("id")
       .maybeSingle();
@@ -141,7 +191,7 @@ export async function PATCH(request: Request, { params }: SessionRouteContext) {
           .from("sessions")
           .select("id, status")
           .eq("id", sessionId)
-          .eq("user_id", user.id)
+          .eq("user_id", userId)
           .maybeSingle();
 
         if (lookupError) {

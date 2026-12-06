@@ -2,15 +2,7 @@
 
 import { Trophy, LayoutDashboard, Target, Video } from "lucide-react";
 import { useRouter } from "next/navigation";
-import type { Difficulty, Duration } from "@/features/interview/types";
-
-type ResultsProps = {
-  score: number;
-  difficulty: Difficulty;
-  duration: Duration;
-  problemsSolved: number;
-  totalProblems: number;
-};
+import type { AssessmentSessionResults } from "@/features/interview/assessment/types";
 
 export default function Results({
   score,
@@ -18,12 +10,11 @@ export default function Results({
   duration,
   problemsSolved,
   totalProblems,
-}: ResultsProps) {
+}: AssessmentSessionResults) {
   const router = useRouter();
-  let _score = 50;
 
   const result =
-    _score >= 70
+    score >= 70
       ? {
           label: "Passed",
           message: "You met the interview benchmark.",
@@ -31,7 +22,7 @@ export default function Results({
           badgeClass:
             "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
         }
-      : _score >= 40
+      : score >= 40
         ? {
             label: "Partial",
             message: "A solid start with room to strengthen your solution.",
@@ -79,7 +70,7 @@ export default function Results({
 
           <div className="shrink-0 sm:text-right">
             <div className="font-mono text-6xl font-semibold tracking-tighter sm:text-7xl">
-              {_score}
+              {score}
               <span className="text-2xl text-muted-foreground">%</span>
             </div>
             <p className="mt-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
