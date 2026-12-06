@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { AssessmentSessionResults } from "@/features/interview/assessment/types";
+import { getAssessmentResult } from "@/features/interview/utils/get-assessment-result";
 
 export default function Results({
   sessionId,
@@ -21,30 +22,7 @@ export default function Results({
 }: AssessmentSessionResults) {
   const router = useRouter();
 
-  const result =
-    score >= 70
-      ? {
-          label: "Passed",
-          message: "You met the interview benchmark.",
-          iconClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-          badgeClass:
-            "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-        }
-      : score >= 40
-        ? {
-            label: "Partial",
-            message: "A solid start with room to strengthen your solution.",
-            iconClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-            badgeClass:
-              "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-          }
-        : {
-            label: "Failed",
-            message: "Review the core pattern, then try another round.",
-            iconClass: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-            badgeClass:
-              "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300",
-          };
+  const result = getAssessmentResult(score);
 
   return (
     <div className="min-h-screen bg-background px-5 py-8 sm:px-6 sm:py-14">

@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import {
+  authenticateInterviewRequest,
+  validateCompletedSessionResults,
+} from "@/app/api/v1/interview/route-helpers";
 import type { RequestStartSessionOptions } from "@/app/types/api-types";
-import type { Difficulty, Duration } from "@/features/interview/types";
+import type {
+  Difficulty,
+  Duration,
+  RecentSessionMetadata,
+} from "@/features/interview/types";
 import { isSupportedLanguage } from "@/features/code-editor/languages";
 import type { ProblemDescription } from "@/features/interview/assessment/types";
+import { getAssessmentResult } from "@/features/interview/utils/get-assessment-result";
 
-
+const RECENT_SESSION_LIMIT = 5;
 const validDifficulties: Difficulty[] = ["Easy", "Medium", "Hard"];
 const validDurations: Duration[] = [15, 30, 45, 60];
 const validProblemCounts = [1, 2, 3];
@@ -29,6 +38,90 @@ function isValidRequestBody(body: unknown): body is RequestStartSessionOptions {
     "language" in body &&
     isSupportedLanguage(body.language)
   );
+}
+
+export async function GET() {
+  let userId: string | null = null;
+
+  try {
+    const auth = await authenticateInterviewRequest();
+    if (!auth.ok) {
+      return auth.response;
+    }
+    const { supabase } = auth.value;
+    userId = auth.value.userId;
+
+    const { data: sessions, error } = await supabase
+      .from("sessions")
+      .select(
+        "id, status, score, difficulties, duration, problem_count, submitted_count, completed_at",
+      )
+      .eq("user_id", userId)
+      .eq("status", "completed")
+      .not("completed_at", "is", null)
+      .order("completed_at", { ascending: false })
+      .limit(RECENT_SESSION_LIMIT);
+
+    if (error) {
+      console.error("Failed to load recent assessment sessions:", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+        userId,
+      });
+      return NextResponse.json(
+        { error: "Failed to load recent assessment sessions." },
+        { status: 500 },
+      );
+    }
+
+    const recentSessions: RecentSessionMetadata[] = [];
+    for (const session of sessions ?? []) {
+      const result = validateCompletedSessionResults(session);
+      const completedAt = session.completed_at;
+
+      if (
+        !result.ok ||
+        typeof completedAt !== "string" ||
+        !Number.isFinite(Date.parse(completedAt))
+      ) {
+        console.error("Completed assessment session has invalid metadata:", {
+          sessionId: session.id,
+          userId,
+        });
+        return NextResponse.json(
+          { error: "Completed assessment session has invalid metadata." },
+          { status: 500 },
+        );
+      }
+
+      recentSessions.push({
+        sessionId: result.value.sessionId,
+        difficulty: result.value.difficulty,
+        duration: result.value.duration,
+        date: completedAt,
+        problemsSolved: result.value.problemsSolved,
+        totalProblems: result.value.totalProblems,
+        score: result.value.score,
+        result: getAssessmentResult(result.value.score).label,
+      });
+    }
+
+    return NextResponse.json(
+      { sessions: recentSessions },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    console.error("Unexpected error while loading recent assessment sessions:", {
+      userId,
+      error,
+    });
+    return NextResponse.json(
+      { error: "Failed to load recent assessment sessions." },
+      { status: 500 },
+    );
+  }
 }
 
 export async function POST(request: Request) {
@@ -82,13 +175,7 @@ export async function POST(request: Request) {
       });
 
       return NextResponse.json(
-        {
-          error: {
-            code: "INSERT_FAILED",
-            message:
-              "Failed to insert session metadata. Check the server logs for details.",
-          },
-        },
+        { error: "Failed to insert session metadata." },
         { status: 500 },
       );
     }
@@ -102,25 +189,22 @@ export async function POST(request: Request) {
     );
 
     if (problemError) {
+      console.error("Failed to load assessment problems:", {
+        code: problemError.code,
+        message: problemError.message,
+        details: problemError.details,
+        hint: problemError.hint,
+        sessionId: sessionData.id,
+      });
       return NextResponse.json(
-        {
-          error: {
-            code: "ASSESSMENT_PROBLEMS_ERROR",
-            message: problemError,
-          },
-        },
+        { error: "Failed to load assessment problems." },
         { status: 500 },
       );
     }
 
     if (!selectedProblems || selectedProblems.length === 0) {
       return NextResponse.json(
-        {
-          error: {
-            code: "ASSESSMENT_PROBLEMS_ERROR",
-            message: "No problems returned.",
-          },
-        },
+        { error: "No assessment problems were returned." },
         { status: 500 },
       );
     }
@@ -138,13 +222,15 @@ export async function POST(request: Request) {
       .insert(sessionProblemRows);
 
     if (insertError) {
+      console.error("Failed to save assessment session problems:", {
+        code: insertError.code,
+        message: insertError.message,
+        details: insertError.details,
+        hint: insertError.hint,
+        sessionId: sessionData.id,
+      });
       return NextResponse.json(
-        {
-          error: {
-            code: "INSERT_ERROR",
-            message: "Could not insert problem id's to database.",
-          },
-        },
+        { error: "Failed to save assessment session problems." },
         { status: 500 },
       );
     }
@@ -158,12 +244,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Unexpected error while starting assessment session:", error);
     return NextResponse.json(
-      {
-        error: {
-          code: "START_SESSION_FAILED",
-          message: "Failed to start session.",
-        },
-      },
+      { error: "Failed to start session." },
       { status: 500 },
     );
   }

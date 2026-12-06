@@ -1,36 +1,50 @@
-import type { Session } from "@/features/interview/types";
+import type { Difficulty, Session } from "@/features/interview/types";
 import {
   difficultyClasses,
   resultStyles,
 } from "@/features/interview/components/session-item-styles";
 
-export default function SessionItem({
-    difficulty,
-    duration,
-    date,
-    problemsSolved,
-    score,
-    result,
-} : Session) {
-    const { icon: ResultIcon, iconClass, badgeClass, labelClass } = resultStyles[result];
+function isDifficulty(value: string): value is Difficulty {
+  return value === "Easy" || value === "Medium" || value === "Hard";
+}
 
-    return(
-        <div className="flex items-center justify-between p-5 bg-muted rounded-lg">
-            <div className="flex gap-3 items-center">
-                <ResultIcon className={iconClass} />
-                <div className="flex flex-col">
-                    <div className="">
-                        <span className={difficultyClasses[difficulty]}>{difficulty}</span>
-                        <span className="font-medium text-muted-foreground"> · {duration}m · {date.toLocaleString('en-US', { month: 'short' })} {date.getDate()}</span>
-                    </div>
-                    <div className="">
-                        <span className="font-medium text-muted-foreground">{problemsSolved}/2 problems solved · Score {score}%</span>
-                    </div>
-                </div>
-            </div>
-            <div className={badgeClass}>
-                <span className={labelClass}>{result}</span>
-            </div>
+export default function SessionItem({
+  difficulty,
+  duration,
+  date,
+  problemsSolved,
+  totalProblems,
+  score,
+  result,
+}: Session) {
+  const { icon: ResultIcon, iconClass, badgeClass, labelClass } =
+    resultStyles[result];
+  const difficultyClass = isDifficulty(difficulty)
+    ? difficultyClasses[difficulty]
+    : "text-muted-foreground font-semibold";
+
+  return (
+    <div className="flex items-center justify-between rounded-lg bg-muted p-5">
+      <div className="flex items-center gap-3">
+        <ResultIcon className={iconClass} />
+        <div className="flex flex-col">
+          <div>
+            <span className={difficultyClass}>{difficulty}</span>
+            <span className="font-medium text-muted-foreground">
+              {" "}
+              · {duration}m ·{" "}
+              {date.toLocaleString("en-US", { month: "short" })}{" "}
+              {date.getDate()}
+            </span>
+          </div>
+          <div className="font-medium text-muted-foreground">
+            {problemsSolved}/{totalProblems} problems solved · Score {score}%
+          </div>
         </div>
-    );
+      </div>
+      <div className={badgeClass}>
+        <span className={labelClass}>{result}</span>
+      </div>
+    </div>
+  );
 }
