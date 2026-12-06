@@ -2,23 +2,16 @@
 
 import { Trophy, LayoutDashboard, Target, Video } from "lucide-react";
 import { useRouter } from "next/navigation";
-import type { Difficulty, Duration } from "@/features/interview/types";
-
-type ResultsProps = {
-  difficulty: Difficulty;
-  duration: Duration;
-  problemsSolved: number;
-  totalProblems: number;
-};
+import type { AssessmentSessionResults } from "@/features/interview/assessment/types";
 
 export default function Results({
+  score,
   difficulty,
   duration,
   problemsSolved,
   totalProblems,
-}: ResultsProps) {
+}: AssessmentSessionResults) {
   const router = useRouter();
-  let score = 50;
 
   const result =
     score >= 70

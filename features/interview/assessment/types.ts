@@ -19,6 +19,14 @@ export type AssessmentSessionProps = {
   starterCodeMaps: AssessmentStarterCodeMaps;
 };
 
+export type AssessmentSessionResults = {
+  score: number;
+  difficulty: string;
+  duration: Duration;
+  problemsSolved: number;
+  totalProblems: number;
+};
+
 export interface AssessmentNavProps {
     onQuitOpen: () => void;
     onFinishOpen: () => void;
