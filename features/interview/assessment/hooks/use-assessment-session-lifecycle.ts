@@ -75,7 +75,7 @@ export function useAssessmentSessionLifecycle({
     try {
       await requestFinalizeSession(sessionId);
       await clearAssessmentSessionData(sessionId);
-      router.replace("/interview");
+      router.replace(`/interview/${sessionId}/results`);
     } catch (error) {
       console.error("Failed to finalize assessment:", error);
       setFinishError(

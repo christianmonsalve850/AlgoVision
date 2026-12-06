@@ -62,6 +62,8 @@ export function validateCompletedSessionResults(
   );
 
   if (
+    typeof value.id !== "string" ||
+    value.id.length === 0 ||
     difficulties === null ||
     duration === undefined ||
     problemCount === null ||
@@ -81,6 +83,8 @@ export function validateCompletedSessionResults(
   return {
     ok: true,
     value: {
+      sessionId: value.id,
+      status: value.status,
       score,
       difficulty: difficulties.length > 0 ? difficulties.join(", ") : "Random",
       duration,

@@ -19,7 +19,15 @@ export type AssessmentSessionProps = {
   starterCodeMaps: AssessmentStarterCodeMaps;
 };
 
+export type AssessmentSessionStatus =
+  | "in_progress"
+  | "completed"
+  | "abandoned"
+  | "timed_out";
+
 export type AssessmentSessionResults = {
+  sessionId: string;
+  status: AssessmentSessionStatus;
   score: number;
   difficulty: string;
   duration: Duration;

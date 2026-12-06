@@ -63,6 +63,8 @@ export type StartSessionResponse = {
   sessionId: string;
 };
 
-export type SessionRouteContext = {
+export type InterviewSessionProps = {
   params: Promise<{ sessionId: string }>;
 };
+
+export type SessionRouteContext = InterviewSessionProps;
