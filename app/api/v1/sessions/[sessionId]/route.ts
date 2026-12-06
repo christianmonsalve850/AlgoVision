@@ -23,7 +23,7 @@ export async function GET(
     const { data: session, error: sessionError } = await supabase
       .from("sessions")
       .select(
-        "status, score, difficulties, duration, problem_count, submitted_count",
+        "id, status, score, difficulties, duration, problem_count, submitted_count",
       )
       .eq("id", sessionId)
       .eq("user_id", userId)

@@ -1,10 +1,7 @@
 import AssessmentSession from "@/features/interview/assessment/components/AssessmentSession";
+import type { InterviewSessionProps } from "@/app/types/api-types";
 import { notFound } from "next/navigation";
 import { loadAssessmentSessionPage } from "@/features/interview/assessment/services/load-assessment-session-page";
-
-type InterviewSessionProps = {
-  params: Promise<{ sessionId: string }>;
-};
 
 export default async function InterviewSessionPage({
   params,
