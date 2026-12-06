@@ -31,14 +31,23 @@ export interface ReadyToStartProps {
 export type InterviewResult = "Passed" | "Partial" | "Failed";
 
 export interface Session {
-  difficulty: Difficulty;
+  sessionId: string;
+  difficulty: string;
   duration: Duration;
   date: Date;
   problemsSolved: number;
+  totalProblems: number;
   score: number;
   result: InterviewResult;
 }
 
-export interface RecentSessionProps {
-  sessions: Session[];
+export interface RecentSessionMetadata {
+  sessionId: string;
+  difficulty: string;
+  duration: Duration;
+  date: string;
+  problemsSolved: number;
+  totalProblems: number;
+  score: number;
+  result: InterviewResult;
 }
