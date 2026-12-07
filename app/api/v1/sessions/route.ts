@@ -25,12 +25,11 @@ export async function GET() {
     const { data: sessions, error } = await supabase
       .from("sessions")
       .select(
-        "id, status, score, difficulties, duration, problem_count, submitted_count, unsubmitted_count, completed_at",
+        "id, status, score, difficulties, duration, problem_count, submitted_count, unsubmitted_count, completed_at, started_at",
       )
       .eq("user_id", userId)
-      .eq("status", "completed")
-      .not("completed_at", "is", null)
-      .order("completed_at", { ascending: false })
+      .in("status", ["completed", "timed_out"])
+      .order("started_at", { ascending: false })
       .limit(RECENT_SESSION_LIMIT);
 
     if (error) {
@@ -50,28 +49,29 @@ export async function GET() {
     const recentSessions: RecentSessionMetadata[] = [];
     for (const session of sessions ?? []) {
       const result = validateFinalizedSessionResults(session);
-      const completedAt = session.completed_at;
+      const sessionDate = session.completed_at ?? session.started_at;
 
       if (
         !result.ok ||
-        typeof completedAt !== "string" ||
-        !Number.isFinite(Date.parse(completedAt))
+        typeof sessionDate !== "string" ||
+        !Number.isFinite(Date.parse(sessionDate))
       ) {
-        console.error("Completed assessment session has invalid metadata:", {
+        console.error("Assessment session has invalid recent-session metadata:", {
           sessionId: session.id,
           userId,
         });
         return NextResponse.json(
-          { error: "Completed assessment session has invalid metadata." },
+          { error: "Assessment session has invalid recent-session metadata." },
           { status: 500 },
         );
       }
 
       recentSessions.push({
         sessionId: result.value.sessionId,
+        status: result.value.status,
         difficulty: result.value.difficulty,
         duration: result.value.duration,
-        date: completedAt,
+        date: sessionDate,
         problemsSolved: result.value.problemsSolved,
         totalProblems: result.value.totalProblems,
         score: result.value.score,

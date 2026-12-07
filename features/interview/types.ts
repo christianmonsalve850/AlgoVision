@@ -34,9 +34,11 @@ export interface ReadyToStartProps {
 }
 
 export type InterviewResult = "Passed" | "Partial" | "Failed";
+export type SessionStatus = "completed" | "timed_out";
 
 export interface Session {
   sessionId: string;
+  status: SessionStatus;
   difficulty: string;
   duration: Duration;
   date: Date;
@@ -48,6 +50,7 @@ export interface Session {
 
 export interface RecentSessionMetadata {
   sessionId: string;
+  status: SessionStatus;
   difficulty: string;
   duration: Duration;
   date: string;

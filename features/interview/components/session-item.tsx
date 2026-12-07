@@ -9,6 +9,7 @@ function isDifficulty(value: string): value is Difficulty {
 }
 
 export default function SessionItem({
+  status,
   difficulty,
   duration,
   date,
@@ -28,7 +29,7 @@ export default function SessionItem({
       <div className="flex items-center gap-3">
         <ResultIcon className={iconClass} />
         <div className="flex flex-col">
-          <div>
+          <div className="flex flex-wrap items-center gap-x-1">
             <span className={difficultyClass}>{difficulty}</span>
             <span className="font-medium text-muted-foreground">
               {" "}
@@ -36,6 +37,11 @@ export default function SessionItem({
               {date.toLocaleString("en-US", { month: "short" })}{" "}
               {date.getDate()}
             </span>
+            {status === "timed_out" && (
+              <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                Timed out
+              </span>
+            )}
           </div>
           <div className="font-medium text-muted-foreground">
             {problemsSolved}/{totalProblems} problems solved · Score {score}%

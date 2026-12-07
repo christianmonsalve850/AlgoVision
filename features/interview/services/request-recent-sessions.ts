@@ -18,6 +18,7 @@ function isRecentSessionMetadata(
     isRecord(value) &&
     typeof value.sessionId === "string" &&
     value.sessionId.length > 0 &&
+    (value.status === "completed" || value.status === "timed_out") &&
     typeof value.difficulty === "string" &&
     value.difficulty.length > 0 &&
     isValidDuration(value.duration) &&
