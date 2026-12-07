@@ -51,3 +51,9 @@ export interface RecentSessionMetadata {
   score: number;
   result: InterviewResult;
 }
+
+export interface SessionPerformanceSummary {
+  completedSessions: number;
+  averageScore: number;
+  passRate: number;
+}
