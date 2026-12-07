@@ -17,7 +17,18 @@ function isSessionPerformanceSummary(
     typeof value.passRate === "number" &&
     Number.isFinite(value.passRate) &&
     value.passRate >= 0 &&
-    value.passRate <= 100
+    value.passRate <= 100 &&
+    typeof value.passedSessions === "number" &&
+    Number.isInteger(value.passedSessions) &&
+    value.passedSessions >= 0 &&
+    typeof value.partialSessions === "number" &&
+    Number.isInteger(value.partialSessions) &&
+    value.partialSessions >= 0 &&
+    typeof value.failedSessions === "number" &&
+    Number.isInteger(value.failedSessions) &&
+    value.failedSessions >= 0 &&
+    value.passedSessions + value.partialSessions + value.failedSessions ===
+      value.completedSessions
   );
 }
 
