@@ -1,10 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import type { SupportedLanguage } from "@/features/code-editor/languages";
-import type { Duration } from "@/features/interview/constants";
+import type {
+  Difficulty,
+  Duration,
+} from "@/features/interview/constants";
 
-export type { Duration } from "@/features/interview/constants";
-
-export type Difficulty = "Easy" | "Medium" | "Hard";
+export type {
+  Difficulty,
+  Duration,
+} from "@/features/interview/constants";
 
 export interface InterviewDifficultyProps {
   difficulty: Difficulty;

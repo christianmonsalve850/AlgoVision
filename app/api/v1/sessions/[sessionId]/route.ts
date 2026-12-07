@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
+import { authenticateInterviewRequest } from "@/app/api/v1/interview/route-helpers";
 import {
-  authenticateInterviewRequest,
   getAssessmentTimeoutStatus,
   parseSessionStatusRequest,
   validateFinalizedSessionResults,
-} from "@/app/api/v1/interview/route-helpers";
+} from "@/app/api/v1/sessions/route-helpers";
 import type { SessionRouteContext } from "@/app/types/api-types";
 
 export async function GET(

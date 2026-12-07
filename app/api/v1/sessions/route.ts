@@ -1,45 +1,15 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { authenticateInterviewRequest } from "@/app/api/v1/interview/route-helpers";
 import {
-  authenticateInterviewRequest,
+  isValidRequestBody,
   validateFinalizedSessionResults,
-} from "@/app/api/v1/interview/route-helpers";
-import type { RequestStartSessionOptions } from "@/app/types/api-types";
-import type {
-  Difficulty,
-  RecentSessionMetadata,
-} from "@/features/interview/types";
-import {
-  isValidDuration,
-  isValidProblemCount,
-} from "@/features/interview/constants";
-import { isSupportedLanguage } from "@/features/code-editor/languages";
+} from "@/app/api/v1/sessions/route-helpers";
+import type { RecentSessionMetadata } from "@/features/interview/types";
 import type { ProblemDescription } from "@/features/interview/assessment/types";
 import { getAssessmentResult } from "@/features/interview/utils/get-assessment-result";
 
 const RECENT_SESSION_LIMIT = 5;
-const validDifficulties: Difficulty[] = ["Easy", "Medium", "Hard"];
-
-function isDifficulty(value: unknown): value is Difficulty {
-  return validDifficulties.some((difficulty) => difficulty === value);
-}
-
-function isValidRequestBody(body: unknown): body is RequestStartSessionOptions {
-  return (
-    typeof body === "object" &&
-    body !== null &&
-    "difficulties" in body &&
-    Array.isArray(body.difficulties) &&
-    body.difficulties.every(isDifficulty) &&
-    "duration" in body &&
-    isValidDuration(body.duration) &&
-    "problemCount" in body &&
-    typeof body.problemCount === "number" &&
-    isValidProblemCount(body.problemCount) &&
-    "language" in body &&
-    isSupportedLanguage(body.language)
-  );
-}
 
 export async function GET() {
   let userId: string | null = null;

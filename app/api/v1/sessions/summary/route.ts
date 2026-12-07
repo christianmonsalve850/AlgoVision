@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authenticateInterviewRequest } from "@/app/api/v1/interview/route-helpers";
-import { parseSessionPerformanceSummary } from "@/app/api/v1/sessions/summary/route-helpers";
+import { parseSessionPerformanceSummary } from "@/app/api/v1/sessions/route-helpers";
 
 export async function GET() {
   let userId: string | null = null;

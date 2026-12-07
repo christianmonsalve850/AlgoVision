@@ -1,3 +1,6 @@
+export const VALID_DIFFICULTIES = ["Easy", "Medium", "Hard"] as const;
+export type Difficulty = (typeof VALID_DIFFICULTIES)[number];
+
 export const VALID_DURATIONS = [1, 30, 45, 60] as const;
 export type Duration = (typeof VALID_DURATIONS)[number];
 
