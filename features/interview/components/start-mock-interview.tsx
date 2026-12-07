@@ -99,9 +99,9 @@ export default function StartMockInterview() {
         <div className="flex gap-6 w-full">
           <SelectDuration
             icon={Clock3}
-            duration={15}
+            duration={1}
             selectedDuration={selectedDuration}
-            onSelectedDuration={() => setSelectedDuration(15)}
+            onSelectedDuration={() => setSelectedDuration(1)}
           />
           <SelectDuration
             icon={Clock6}

@@ -78,6 +78,22 @@ export default function AssessmentSession({
         sessionStartDate={sessionStartDate}
         onExpire={lifecycle.timeoutAssessment}
       />
+      {lifecycle.timeoutError && (
+        <div
+          role="alert"
+          className="flex items-center justify-center gap-3 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive"
+        >
+          <span>{lifecycle.timeoutError}</span>
+          <button
+            type="button"
+            disabled={lifecycle.isTimingOut}
+            onClick={() => void lifecycle.timeoutAssessment()}
+            className="font-semibold underline underline-offset-2 disabled:opacity-50"
+          >
+            {lifecycle.isTimingOut ? "Finalizing..." : "Retry"}
+          </button>
+        </div>
+      )}
       <AssessmentBody
         language={language}
         problems={problems}

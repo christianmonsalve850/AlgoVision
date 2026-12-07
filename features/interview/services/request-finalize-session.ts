@@ -3,7 +3,7 @@ import { isRecord } from "@/features/interview/utils/is-record";
 
 interface FinalizationResult {
   sessionId: string;
-  status: "completed";
+  status: "completed" | "timed_out";
   submittedCount: number;
   unsubmittedCount: number;
   score: number;
@@ -14,10 +14,17 @@ function isFinalizationResult(value: unknown): value is FinalizationResult {
   return (
     isRecord(value) &&
     typeof value.sessionId === "string" &&
-    value.status === "completed" &&
+    (value.status === "completed" || value.status === "timed_out") &&
     typeof value.submittedCount === "number" &&
+    Number.isInteger(value.submittedCount) &&
+    value.submittedCount >= 0 &&
     typeof value.unsubmittedCount === "number" &&
+    Number.isInteger(value.unsubmittedCount) &&
+    value.unsubmittedCount >= 0 &&
     typeof value.score === "number" &&
+    Number.isFinite(value.score) &&
+    value.score >= 0 &&
+    value.score <= 100 &&
     typeof value.alreadyFinalized === "boolean"
   );
 }

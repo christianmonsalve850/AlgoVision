@@ -32,6 +32,7 @@ export type AssessmentSessionResults = {
   difficulty: string;
   duration: Duration;
   problemsSolved: number;
+  unsubmittedCount: number;
   totalProblems: number;
 };
 

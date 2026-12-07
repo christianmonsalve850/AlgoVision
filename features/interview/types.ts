@@ -1,5 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import type { SupportedLanguage } from "@/features/code-editor/languages";
+import type { Duration } from "@/features/interview/constants";
+
+export type { Duration } from "@/features/interview/constants";
 
 export type Difficulty = "Easy" | "Medium" | "Hard";
 
@@ -10,8 +13,6 @@ export interface InterviewDifficultyProps {
   onSelectedDifficulty: () => void;
   difficultyColor?: string;
 }
-
-export type Duration = 15 | 30 | 45 | 60; // in minutes
 
 export interface SelectDurationProps {
   icon: LucideIcon;

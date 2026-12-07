@@ -1,13 +1,11 @@
 import { requestJson } from "@/features/interview/services/request-json";
 import { isRecord } from "@/features/interview/utils/is-record";
+import { isValidDuration } from "@/features/interview/constants";
 import type {
-  Duration,
   InterviewResult,
   RecentSessionMetadata,
   Session,
 } from "@/features/interview/types";
-
-const VALID_DURATIONS: readonly Duration[] = [15, 30, 45, 60];
 
 function isInterviewResult(value: unknown): value is InterviewResult {
   return value === "Passed" || value === "Partial" || value === "Failed";
@@ -22,8 +20,7 @@ function isRecentSessionMetadata(
     value.sessionId.length > 0 &&
     typeof value.difficulty === "string" &&
     value.difficulty.length > 0 &&
-    typeof value.duration === "number" &&
-    VALID_DURATIONS.some((duration) => duration === value.duration) &&
+    isValidDuration(value.duration) &&
     typeof value.date === "string" &&
     Number.isFinite(Date.parse(value.date)) &&
     typeof value.problemsSolved === "number" &&

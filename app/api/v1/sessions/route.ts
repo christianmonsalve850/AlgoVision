@@ -2,22 +2,23 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
   authenticateInterviewRequest,
-  validateCompletedSessionResults,
+  validateFinalizedSessionResults,
 } from "@/app/api/v1/interview/route-helpers";
 import type { RequestStartSessionOptions } from "@/app/types/api-types";
 import type {
   Difficulty,
-  Duration,
   RecentSessionMetadata,
 } from "@/features/interview/types";
+import {
+  isValidDuration,
+  isValidProblemCount,
+} from "@/features/interview/constants";
 import { isSupportedLanguage } from "@/features/code-editor/languages";
 import type { ProblemDescription } from "@/features/interview/assessment/types";
 import { getAssessmentResult } from "@/features/interview/utils/get-assessment-result";
 
 const RECENT_SESSION_LIMIT = 5;
 const validDifficulties: Difficulty[] = ["Easy", "Medium", "Hard"];
-const validDurations: Duration[] = [15, 30, 45, 60];
-const validProblemCounts = [1, 2, 3];
 
 function isDifficulty(value: unknown): value is Difficulty {
   return validDifficulties.some((difficulty) => difficulty === value);
@@ -31,10 +32,10 @@ function isValidRequestBody(body: unknown): body is RequestStartSessionOptions {
     Array.isArray(body.difficulties) &&
     body.difficulties.every(isDifficulty) &&
     "duration" in body &&
-    validDurations.some((duration) => duration === body.duration) &&
+    isValidDuration(body.duration) &&
     "problemCount" in body &&
     typeof body.problemCount === "number" &&
-    validProblemCounts.includes(body.problemCount) &&
+    isValidProblemCount(body.problemCount) &&
     "language" in body &&
     isSupportedLanguage(body.language)
   );
@@ -54,7 +55,7 @@ export async function GET() {
     const { data: sessions, error } = await supabase
       .from("sessions")
       .select(
-        "id, status, score, difficulties, duration, problem_count, submitted_count, completed_at",
+        "id, status, score, difficulties, duration, problem_count, submitted_count, unsubmitted_count, completed_at",
       )
       .eq("user_id", userId)
       .eq("status", "completed")
@@ -78,7 +79,7 @@ export async function GET() {
 
     const recentSessions: RecentSessionMetadata[] = [];
     for (const session of sessions ?? []) {
-      const result = validateCompletedSessionResults(session);
+      const result = validateFinalizedSessionResults(session);
       const completedAt = session.completed_at;
 
       if (

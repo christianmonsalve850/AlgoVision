@@ -1,8 +1,7 @@
 import type { AssessmentSessionResults } from "@/features/interview/assessment/types";
 import { requestJson } from "@/features/interview/services/request-json";
 import { isRecord } from "@/features/interview/utils/is-record";
-
-const VALID_DURATIONS = [15, 30, 45, 60];
+import { isValidDuration } from "@/features/interview/constants";
 
 function isAssessmentSessionResults(
   value: unknown,
@@ -11,22 +10,26 @@ function isAssessmentSessionResults(
     isRecord(value) &&
     typeof value.sessionId === "string" &&
     value.sessionId.length > 0 &&
-    value.status === "completed" &&
+    (value.status === "completed" || value.status === "timed_out") &&
     typeof value.score === "number" &&
     Number.isFinite(value.score) &&
     value.score >= 0 &&
     value.score <= 100 &&
     typeof value.difficulty === "string" &&
     value.difficulty.length > 0 &&
-    typeof value.duration === "number" &&
-    VALID_DURATIONS.includes(value.duration) &&
+    isValidDuration(value.duration) &&
     typeof value.problemsSolved === "number" &&
     Number.isInteger(value.problemsSolved) &&
+    typeof value.unsubmittedCount === "number" &&
+    Number.isInteger(value.unsubmittedCount) &&
     typeof value.totalProblems === "number" &&
     Number.isInteger(value.totalProblems) &&
     value.problemsSolved >= 0 &&
+    value.unsubmittedCount >= 0 &&
     value.totalProblems > 0 &&
-    value.problemsSolved <= value.totalProblems
+    value.problemsSolved <= value.totalProblems &&
+    value.unsubmittedCount <= value.totalProblems &&
+    value.problemsSolved + value.unsubmittedCount === value.totalProblems
   );
 }
 

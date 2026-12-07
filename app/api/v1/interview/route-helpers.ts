@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import type { AssessmentSessionResults } from "@/features/interview/assessment/types";
 import { parseAssessmentDifficulties } from "@/features/interview/assessment/utils/parse-assessment-difficulties";
 import { isAssessmentSessionExpired } from "@/features/interview/assessment/utils/is-assessment-session-expired";
-import type { Duration } from "@/features/interview/types";
+import {
+  isValidDuration,
+  isValidProblemCount,
+} from "@/features/interview/constants";
 import { createClient } from "@/lib/supabase/server";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
-const VALID_DURATIONS: readonly Duration[] = [15, 30, 45, 60];
-const VALID_PROBLEM_COUNTS = [1, 2, 3];
 
 export interface InterviewRequestBase {
   problemId: string;
@@ -27,7 +28,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 type SessionResultsValidation =
   | { ok: true; value: AssessmentSessionResults }
-  | { ok: false; reason: "not_completed" | "invalid" };
+  | { ok: false; reason: "not_finalized" | "invalid" };
 
 function parseNumber(value: unknown): number | null {
   if (
@@ -41,25 +42,24 @@ function parseNumber(value: unknown): number | null {
   return Number.isFinite(parsedValue) ? parsedValue : null;
 }
 
-export function validateCompletedSessionResults(
+export function validateFinalizedSessionResults(
   value: unknown,
 ): SessionResultsValidation {
   if (!isRecord(value)) {
     return { ok: false, reason: "invalid" };
   }
 
-  if (value.status !== "completed") {
-    return { ok: false, reason: "not_completed" };
+  if (value.status !== "completed" && value.status !== "timed_out") {
+    return { ok: false, reason: "not_finalized" };
   }
 
   const difficulties = parseAssessmentDifficulties(value.difficulties);
   const durationValue = parseNumber(value.duration);
   const problemCount = parseNumber(value.problem_count);
   const submittedCount = parseNumber(value.submitted_count);
+  const unsubmittedCount = parseNumber(value.unsubmitted_count);
   const score = parseNumber(value.score);
-  const duration = VALID_DURATIONS.find(
-    (validDuration) => validDuration === durationValue,
-  );
+  const duration = isValidDuration(durationValue) ? durationValue : undefined;
 
   if (
     typeof value.id !== "string" ||
@@ -68,11 +68,16 @@ export function validateCompletedSessionResults(
     duration === undefined ||
     problemCount === null ||
     !Number.isInteger(problemCount) ||
-    !VALID_PROBLEM_COUNTS.includes(problemCount) ||
+    !isValidProblemCount(problemCount) ||
     submittedCount === null ||
     !Number.isInteger(submittedCount) ||
     submittedCount < 0 ||
     submittedCount > problemCount ||
+    unsubmittedCount === null ||
+    !Number.isInteger(unsubmittedCount) ||
+    unsubmittedCount < 0 ||
+    unsubmittedCount > problemCount ||
+    submittedCount + unsubmittedCount !== problemCount ||
     score === null ||
     score < 0 ||
     score > 100
@@ -89,6 +94,7 @@ export function validateCompletedSessionResults(
       difficulty: difficulties.length > 0 ? difficulties.join(", ") : "Random",
       duration,
       problemsSolved: submittedCount,
+      unsubmittedCount,
       totalProblems: problemCount,
     },
   };
