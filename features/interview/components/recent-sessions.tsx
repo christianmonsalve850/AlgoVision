@@ -68,7 +68,7 @@ export default function RecentSessions() {
             </p>
           ) : sessions.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No completed sessions yet.
+              No completed or timed-out sessions yet.
             </p>
           ) : (
             sessions.map((session) => (

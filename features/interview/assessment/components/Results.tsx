@@ -18,6 +18,7 @@ export default function Results({
   difficulty,
   duration,
   problemsSolved,
+  unsubmittedCount,
   totalProblems,
 }: AssessmentSessionResults) {
   const router = useRouter();
@@ -48,7 +49,9 @@ export default function Results({
                 <div>
                   <div className="mb-2 flex flex-wrap items-center gap-3">
                     <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                      Interview complete
+                      {status === "timed_out"
+                        ? "Time expired"
+                        : "Interview complete"}
                     </p>
                     <span
                       className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${result.badgeClass}`}
@@ -77,11 +80,12 @@ export default function Results({
             </div>
           </div>
 
-          <div className="grid gap-px bg-border sm:grid-cols-3">
+          <div className="grid gap-px bg-border sm:grid-cols-4">
             {[
               ["Difficulty", difficulty],
               ["Duration", `${duration} min`],
-              ["Problems solved", `${problemsSolved} of ${totalProblems}`],
+              ["Problems submitted", `${problemsSolved} of ${totalProblems}`],
+              ["Unsubmitted", unsubmittedCount],
             ].map(([label, value]) => (
               <div key={label} className="bg-card px-6 py-5 sm:px-8">
                 <div className="mb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -134,7 +138,7 @@ export default function Results({
         <p className="mt-5 text-center text-xs text-muted-foreground">
           Session {sessionId} ·{" "}
           {status === "timed_out"
-            ? "Auto-submitted when time ended"
+            ? "Recorded submissions scored when time ended"
             : "Submitted successfully"}
         </p>
       </main>

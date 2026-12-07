@@ -1,4 +1,9 @@
-import type { Difficulty, Duration } from "@/features/interview/types";
+import type { Difficulty } from "@/features/interview/types";
+import {
+  isValidDuration,
+  isValidProblemCount,
+} from "@/features/interview/constants";
+import type { Duration } from "@/features/interview/constants";
 import type {
   ProblemDescription,
   ProblemExample,
@@ -13,9 +18,6 @@ import {
   parseAssessmentDifficulties,
 } from "@/features/interview/assessment/utils/parse-assessment-difficulties";
 import { isAssessmentSessionExpired } from "@/features/interview/assessment/utils/is-assessment-session-expired";
-
-const VALID_DURATIONS: Duration[] = [15, 30, 45, 60];
-const VALID_PROBLEM_COUNTS = [1, 2, 3];
 
 interface AssessmentSessionConfig {
   duration: Duration;
@@ -42,10 +44,10 @@ function parseAssessmentSessionConfig(
     typeof values.problem_count === "string"
       ? Number(values.problem_count)
       : values.problem_count;
-  const duration = VALID_DURATIONS.find((value) => value === storedDuration);
-  const problemCount = VALID_PROBLEM_COUNTS.find(
-    (value) => value === storedProblemCount,
-  );
+  const duration = isValidDuration(storedDuration) ? storedDuration : null;
+  const problemCount = isValidProblemCount(storedProblemCount)
+    ? storedProblemCount
+    : null;
   const difficulties = parseAssessmentDifficulties(values.difficulties);
   const language = isSupportedLanguage(values.language)
     ? values.language

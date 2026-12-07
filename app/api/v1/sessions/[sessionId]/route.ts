@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
+import { authenticateInterviewRequest } from "@/app/api/v1/interview/route-helpers";
 import {
-  authenticateInterviewRequest,
   getAssessmentTimeoutStatus,
   parseSessionStatusRequest,
-  validateCompletedSessionResults,
-} from "@/app/api/v1/interview/route-helpers";
+  validateFinalizedSessionResults,
+} from "@/app/api/v1/sessions/route-helpers";
 import type { SessionRouteContext } from "@/app/types/api-types";
 
 export async function GET(
@@ -23,7 +23,7 @@ export async function GET(
     const { data: session, error: sessionError } = await supabase
       .from("sessions")
       .select(
-        "id, status, score, difficulties, duration, problem_count, submitted_count",
+        "id, status, score, difficulties, duration, problem_count, submitted_count, unsubmitted_count",
       )
       .eq("id", sessionId)
       .eq("user_id", userId)
@@ -58,21 +58,21 @@ export async function GET(
       );
     }
 
-    const result = validateCompletedSessionResults(session);
-    if (!result.ok && result.reason === "not_completed") {
+    const result = validateFinalizedSessionResults(session);
+    if (!result.ok && result.reason === "not_finalized") {
       return NextResponse.json(
-        { error: "Assessment session is not completed." },
+        { error: "Assessment session has not been finalized." },
         { status: 409 },
       );
     }
 
     if (!result.ok) {
-      console.error("Completed assessment session has invalid result data:", {
+      console.error("Finalized assessment session has invalid result data:", {
         sessionId,
         userId,
       });
       return NextResponse.json(
-        { error: "Completed assessment session has invalid result data." },
+        { error: "Finalized assessment session has invalid result data." },
         { status: 500 },
       );
     }

@@ -1,6 +1,9 @@
 
-import type { Difficulty } from "@/features/interview/types";
-import type { Duration } from "@/features/interview/types";
+import type {
+  Difficulty,
+  Duration,
+  SessionStatus,
+} from "@/features/interview/types";
 import type { EditorSettings } from "@/components/code-editor/types";
 import type {
   Language,
@@ -27,11 +30,12 @@ export type AssessmentSessionStatus =
 
 export type AssessmentSessionResults = {
   sessionId: string;
-  status: AssessmentSessionStatus;
+  status: SessionStatus;
   score: number;
   difficulty: string;
   duration: Duration;
   problemsSolved: number;
+  unsubmittedCount: number;
   totalProblems: number;
 };
 

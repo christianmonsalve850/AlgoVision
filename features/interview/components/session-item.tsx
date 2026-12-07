@@ -1,3 +1,6 @@
+"use client";
+
+import { useRouter } from "next/navigation";
 import type { Difficulty, Session } from "@/features/interview/types";
 import {
   difficultyClasses,
@@ -9,6 +12,8 @@ function isDifficulty(value: string): value is Difficulty {
 }
 
 export default function SessionItem({
+  sessionId,
+  status,
   difficulty,
   duration,
   date,
@@ -17,6 +22,7 @@ export default function SessionItem({
   score,
   result,
 }: Session) {
+  const router = useRouter();
   const { icon: ResultIcon, iconClass, badgeClass, labelClass } =
     resultStyles[result];
   const difficultyClass = isDifficulty(difficulty)
@@ -24,11 +30,15 @@ export default function SessionItem({
     : "text-muted-foreground font-semibold";
 
   return (
-    <div className="flex items-center justify-between rounded-lg bg-muted p-5">
-      <div className="flex items-center gap-3">
+    <button
+      type="button"
+      onClick={() => router.push(`/interview/${sessionId}/results`)}
+      className="flex w-full items-center justify-between rounded-lg bg-muted p-5 text-left transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="flex items-center gap-3">
         <ResultIcon className={iconClass} />
-        <div className="flex flex-col">
-          <div>
+        <span className="flex flex-col">
+          <span className="flex flex-wrap items-center gap-x-1">
             <span className={difficultyClass}>{difficulty}</span>
             <span className="font-medium text-muted-foreground">
               {" "}
@@ -36,15 +46,20 @@ export default function SessionItem({
               {date.toLocaleString("en-US", { month: "short" })}{" "}
               {date.getDate()}
             </span>
-          </div>
-          <div className="font-medium text-muted-foreground">
+            {status === "timed_out" && (
+              <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                Timed out
+              </span>
+            )}
+          </span>
+          <span className="font-medium text-muted-foreground">
             {problemsSolved}/{totalProblems} problems solved · Score {score}%
-          </div>
-        </div>
-      </div>
-      <div className={badgeClass}>
+          </span>
+        </span>
+      </span>
+      <span className={badgeClass}>
         <span className={labelClass}>{result}</span>
-      </div>
-    </div>
+      </span>
+    </button>
   );
 }

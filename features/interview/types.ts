@@ -1,7 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import type { SupportedLanguage } from "@/features/code-editor/languages";
+import type {
+  Difficulty,
+  Duration,
+} from "@/features/interview/constants";
 
-export type Difficulty = "Easy" | "Medium" | "Hard";
+export type {
+  Difficulty,
+  Duration,
+} from "@/features/interview/constants";
 
 export interface InterviewDifficultyProps {
   difficulty: Difficulty;
@@ -10,8 +17,6 @@ export interface InterviewDifficultyProps {
   onSelectedDifficulty: () => void;
   difficultyColor?: string;
 }
-
-export type Duration = 15 | 30 | 45 | 60; // in minutes
 
 export interface SelectDurationProps {
   icon: LucideIcon;
@@ -29,9 +34,11 @@ export interface ReadyToStartProps {
 }
 
 export type InterviewResult = "Passed" | "Partial" | "Failed";
+export type SessionStatus = "completed" | "timed_out";
 
 export interface Session {
   sessionId: string;
+  status: SessionStatus;
   difficulty: string;
   duration: Duration;
   date: Date;
@@ -43,6 +50,7 @@ export interface Session {
 
 export interface RecentSessionMetadata {
   sessionId: string;
+  status: SessionStatus;
   difficulty: string;
   duration: Duration;
   date: string;

@@ -1,10 +1,8 @@
 import type { Difficulty } from "@/features/interview/types";
+import { VALID_DIFFICULTIES } from "@/features/interview/constants";
 
-export const ASSESSMENT_DIFFICULTIES: readonly Difficulty[] = [
-  "Easy",
-  "Medium",
-  "Hard",
-];
+export const ASSESSMENT_DIFFICULTIES: readonly Difficulty[] =
+  VALID_DIFFICULTIES;
 
 export function isAssessmentDifficulty(
   value: unknown,

@@ -1,44 +1,15 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { authenticateInterviewRequest } from "@/app/api/v1/interview/route-helpers";
 import {
-  authenticateInterviewRequest,
-  validateCompletedSessionResults,
-} from "@/app/api/v1/interview/route-helpers";
-import type { RequestStartSessionOptions } from "@/app/types/api-types";
-import type {
-  Difficulty,
-  Duration,
-  RecentSessionMetadata,
-} from "@/features/interview/types";
-import { isSupportedLanguage } from "@/features/code-editor/languages";
+  isValidRequestBody,
+  validateFinalizedSessionResults,
+} from "@/app/api/v1/sessions/route-helpers";
+import type { RecentSessionMetadata } from "@/features/interview/types";
 import type { ProblemDescription } from "@/features/interview/assessment/types";
 import { getAssessmentResult } from "@/features/interview/utils/get-assessment-result";
 
 const RECENT_SESSION_LIMIT = 5;
-const validDifficulties: Difficulty[] = ["Easy", "Medium", "Hard"];
-const validDurations: Duration[] = [15, 30, 45, 60];
-const validProblemCounts = [1, 2, 3];
-
-function isDifficulty(value: unknown): value is Difficulty {
-  return validDifficulties.some((difficulty) => difficulty === value);
-}
-
-function isValidRequestBody(body: unknown): body is RequestStartSessionOptions {
-  return (
-    typeof body === "object" &&
-    body !== null &&
-    "difficulties" in body &&
-    Array.isArray(body.difficulties) &&
-    body.difficulties.every(isDifficulty) &&
-    "duration" in body &&
-    validDurations.some((duration) => duration === body.duration) &&
-    "problemCount" in body &&
-    typeof body.problemCount === "number" &&
-    validProblemCounts.includes(body.problemCount) &&
-    "language" in body &&
-    isSupportedLanguage(body.language)
-  );
-}
 
 export async function GET() {
   let userId: string | null = null;
@@ -54,12 +25,11 @@ export async function GET() {
     const { data: sessions, error } = await supabase
       .from("sessions")
       .select(
-        "id, status, score, difficulties, duration, problem_count, submitted_count, completed_at",
+        "id, status, score, difficulties, duration, problem_count, submitted_count, unsubmitted_count, completed_at, started_at",
       )
       .eq("user_id", userId)
-      .eq("status", "completed")
-      .not("completed_at", "is", null)
-      .order("completed_at", { ascending: false })
+      .in("status", ["completed", "timed_out"])
+      .order("started_at", { ascending: false })
       .limit(RECENT_SESSION_LIMIT);
 
     if (error) {
@@ -78,29 +48,30 @@ export async function GET() {
 
     const recentSessions: RecentSessionMetadata[] = [];
     for (const session of sessions ?? []) {
-      const result = validateCompletedSessionResults(session);
-      const completedAt = session.completed_at;
+      const result = validateFinalizedSessionResults(session);
+      const sessionDate = session.completed_at ?? session.started_at;
 
       if (
         !result.ok ||
-        typeof completedAt !== "string" ||
-        !Number.isFinite(Date.parse(completedAt))
+        typeof sessionDate !== "string" ||
+        !Number.isFinite(Date.parse(sessionDate))
       ) {
-        console.error("Completed assessment session has invalid metadata:", {
+        console.error("Assessment session has invalid recent-session metadata:", {
           sessionId: session.id,
           userId,
         });
         return NextResponse.json(
-          { error: "Completed assessment session has invalid metadata." },
+          { error: "Assessment session has invalid recent-session metadata." },
           { status: 500 },
         );
       }
 
       recentSessions.push({
         sessionId: result.value.sessionId,
+        status: result.value.status,
         difficulty: result.value.difficulty,
         duration: result.value.duration,
-        date: completedAt,
+        date: sessionDate,
         problemsSolved: result.value.problemsSolved,
         totalProblems: result.value.totalProblems,
         score: result.value.score,

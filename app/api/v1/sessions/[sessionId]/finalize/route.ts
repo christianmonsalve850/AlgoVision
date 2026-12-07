@@ -3,31 +3,10 @@ import type {
   SessionRouteContext,
 } from "@/app/types/api-types";
 import { createClient } from "@/lib/supabase/server";
-
-interface FinalizationResult {
-  sessionId: string;
-  status: "completed";
-  submittedCount: number;
-  unsubmittedCount: number;
-  score: number;
-  alreadyFinalized: boolean;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isFinalizationResult(value: unknown): value is FinalizationResult {
-  return (
-    isRecord(value) &&
-    typeof value.sessionId === "string" &&
-    value.status === "completed" &&
-    typeof value.submittedCount === "number" &&
-    typeof value.unsubmittedCount === "number" &&
-    typeof value.score === "number" &&
-    typeof value.alreadyFinalized === "boolean"
-  );
-}
+import {
+  isFinalizationResult,
+  isRecord,
+} from "@/app/api/v1/sessions/route-helpers";
 
 export async function POST(
   _request: Request,

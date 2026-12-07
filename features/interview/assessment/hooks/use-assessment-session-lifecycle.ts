@@ -21,6 +21,8 @@ export function useAssessmentSessionLifecycle({
   const [abandonError, setAbandonError] = useState<string | null>(null);
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
+  const [isTimingOut, setIsTimingOut] = useState(false);
+  const [timeoutError, setTimeoutError] = useState<string | null>(null);
 
   const abandonAssessment = async () => {
     if (isAbandoning) {
@@ -50,19 +52,37 @@ export function useAssessmentSessionLifecycle({
   };
 
   const timeoutAssessment = useCallback(async () => {
+    if (isTimingOut) {
+      return;
+    }
+
+    setIsTimingOut(true);
+    setTimeoutError(null);
+
     try {
       await requestTimeoutSession(sessionId);
-    } catch (error) {
-      console.error("Failed to mark assessment session as timed out:", error);
-    } finally {
+      const finalization = await requestFinalizeSession(sessionId);
+      if (finalization.status !== "timed_out") {
+        throw new Error("The assessment did not finalize as timed out.");
+      }
+
       try {
         await clearAssessmentSessionData(sessionId);
       } catch (error) {
         console.error("Failed to clear timed-out assessment data:", error);
       }
-      router.replace("/interview");
+
+      router.replace(`/interview/${sessionId}/results`);
+    } catch (error) {
+      console.error("Failed to finalize timed-out assessment:", error);
+      setTimeoutError(
+        error instanceof Error
+          ? error.message
+          : "Could not finalize the timed-out assessment. Please try again.",
+      );
+      setIsTimingOut(false);
     }
-  }, [router, sessionId]);
+  }, [isTimingOut, router, sessionId]);
 
   const finishAssessment = async () => {
     if (isFinalizing) {
@@ -91,6 +111,8 @@ export function useAssessmentSessionLifecycle({
     abandonAssessment,
     timeoutAssessment,
     finishAssessment,
+    timeoutError,
+    isTimingOut,
     isAbandoning,
     abandonError,
     isFinalizing,
