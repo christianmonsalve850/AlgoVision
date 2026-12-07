@@ -1,4 +1,4 @@
-import { BookOpen, CheckCircle, Circle } from "lucide-react";
+import { BookOpen, CheckCircle, Circle, ClipboardCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { ActivityLog, ActivityItem } from "@/features/dashboard/types";
 
@@ -41,15 +41,34 @@ async function getRecentActivities(): Promise<ActivityItem[]> {
     return [];
   }
 
-  const { data: activityLogs, error: activityLogError } = await supabase
-    .from("activity_log")
-    .select("id, action_type, action_id, completed, created_at")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(100);
+  const [
+    { data: activityLogs, error: activityLogError },
+    { data: assessmentSessions, error: assessmentError },
+  ] = await Promise.all([
+    supabase
+      .from("activity_log")
+      .select("id, action_type, action_id, completed, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("sessions")
+      .select("id, score, completed_at")
+      .eq("user_id", user.id)
+      .eq("status", "completed")
+      .not("completed_at", "is", null)
+      .order("completed_at", { ascending: false })
+      .limit(5),
+  ]);
 
   if (activityLogError) {
     throw new Error(`Failed to load recent activity: ${activityLogError.message}`);
+  }
+
+  if (assessmentError) {
+    throw new Error(
+      `Failed to load recent assessment activity: ${assessmentError.message}`,
+    );
   }
 
   const mostRecentByAction = new Map<string, ActivityLog>();
@@ -99,7 +118,7 @@ async function getRecentActivities(): Promise<ActivityItem[]> {
     (lessonsResult.data ?? []).map((lesson) => [lesson.id, lesson]),
   );
 
-  return logs.flatMap((log) => {
+  const problemAndLessonActivities = logs.flatMap((log) => {
     if (log.action_type === "problem") {
       const problem = problemById.get(log.action_id);
       if (!problem) {
@@ -136,6 +155,38 @@ async function getRecentActivities(): Promise<ActivityItem[]> {
 
     return [];
   });
+
+  const assessmentActivities = (assessmentSessions ?? []).map((session) => {
+    if (
+      typeof session.score !== "number" ||
+      !Number.isFinite(session.score) ||
+      typeof session.completed_at !== "string"
+    ) {
+      throw new Error(
+        `Completed assessment ${session.id} has invalid activity metadata.`,
+      );
+    }
+
+    return {
+      id: `assessment:${session.id}`,
+      action_type: "assessment",
+      action_id: session.id,
+      completed: true,
+      created_at: session.completed_at,
+      title: "Assessment",
+      category: `Score: ${session.score}%`,
+      icon: ClipboardCheck,
+      iconColor: "text-sky-600 dark:text-sky-400",
+      activityLabel: "Completed",
+    };
+  });
+
+  return [...problemAndLessonActivities, ...assessmentActivities]
+    .sort(
+      (first, second) =>
+        Date.parse(second.created_at) - Date.parse(first.created_at),
+    )
+    .slice(0, 5);
 }
 
 export default async function RecentActivity() {
@@ -156,8 +207,8 @@ export default async function RecentActivity() {
 
       {activities.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
-          No recent activity yet. Submit a problem or make progress in a lesson
-          to see it here.
+          No recent activity yet. Submit a problem, make progress in a lesson,
+          or complete an assessment to see it here.
         </p>
       ) : (
         <div className="flex flex-col gap-4">
