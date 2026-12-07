@@ -56,4 +56,7 @@ export interface SessionPerformanceSummary {
   completedSessions: number;
   averageScore: number;
   passRate: number;
+  passedSessions: number;
+  partialSessions: number;
+  failedSessions: number;
 }

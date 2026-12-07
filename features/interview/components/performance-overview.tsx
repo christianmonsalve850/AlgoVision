@@ -1,49 +1,18 @@
-"use client";
-
 import { ChartColumn } from "lucide-react";
-import { useEffect, useState } from "react";
-import { requestSessionPerformanceSummary } from "@/features/interview/services/request-session-performance-summary";
 import type { SessionPerformanceSummary } from "@/features/interview/types";
 
-export default function PerformanceOverview() {
-  const [summary, setSummary] = useState<SessionPerformanceSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
+interface PerformanceOverviewProps {
+  summary: SessionPerformanceSummary | null;
+  isLoading: boolean;
+}
 
-  useEffect(() => {
-    let isActive = true;
-
-    void requestSessionPerformanceSummary()
-      .then((sessionSummary) => {
-        if (isActive) {
-          setSummary(sessionSummary);
-        }
-      })
-      .catch((requestError: unknown) => {
-        console.error("Failed to load session performance summary:", requestError);
-        if (isActive) {
-          setError(
-            requestError instanceof Error
-              ? requestError.message
-              : "Could not load session performance summary.",
-          );
-        }
-      });
-
-    return () => {
-      isActive = false;
-    };
-  }, [retryCount]);
-
-  function retry() {
-    setError(null);
-    setSummary(null);
-    setRetryCount((count) => count + 1);
-  }
-
+export default function PerformanceOverview({
+  summary,
+  isLoading,
+}: PerformanceOverviewProps) {
   return (
     <div
-      aria-busy={summary === null && error === null}
+      aria-busy={isLoading}
       className="flex w-full flex-col gap-6 rounded-lg border border-border p-6"
     >
       <div className="flex gap-2">
@@ -52,20 +21,6 @@ export default function PerformanceOverview() {
           Performance Overview
         </h2>
       </div>
-      {error && (
-        <div>
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-2 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted"
-          >
-            Try again
-          </button>
-        </div>
-      )}
       <div className="flex flex-col gap-6">
         <div className="flex flex-col">
           <span className="text-sm text-muted-foreground font-semibold">
