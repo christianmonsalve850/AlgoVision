@@ -7,6 +7,7 @@ import {
 
 import { Pointer } from "@/features/practice/problem-page/visualization/components/visualizers/array-visualizer";
 import { ArrayVisualizer } from "@/features/practice/problem-page/visualization/components/visualizers/array-visualizer";
+import { HashTableVisualizer } from "@/features/practice/problem-page/visualization/components/visualizers/hash-table-visualizer";
 
 export type VisualizerType = "array" | "hashmap" | "tree" | "graph" | "unknown";
 
@@ -342,6 +343,16 @@ export function returnVisualizer(
             ),
           };
         case "hashmap":
+          return {
+            name: visualizer.name,
+            type: visualizer.type,
+            visualization: React.createElement(
+              HashTableVisualizer,
+              {
+                ...visualizer.props,
+              }
+            )
+          }
         case "tree":
         case "graph":
         case "unknown":
