@@ -5,7 +5,11 @@ import {
   type VariableValue,
 } from "@/lib/trace-types";
 
-import { Pointer } from "@/features/practice/problem-page/visualization/components/visualizers/array-visualizer";
+import type {
+  ArrayPointer,
+  HashMapPointer,
+  Pointer,
+} from "@/features/practice/problem-page/visualization/types";
 import { ArrayVisualizer } from "@/features/practice/problem-page/visualization/components/visualizers/array-visualizer";
 import { HashTableVisualizer } from "@/features/practice/problem-page/visualization/components/visualizers/hash-table-visualizer";
 
@@ -16,7 +20,7 @@ export interface ArrayVisualizerConfig {
   type: "array";
   props: {
     data: number[];
-    pointers?: Pointer[];
+    pointers?: ArrayPointer[];
     keepPointers?: boolean;
     highlightedIndices?: number[];
     maxBarHeight?: number;
@@ -28,7 +32,8 @@ export interface HashMapVisualizerConfig {
   type: "hashmap";
   props: {
     entries: Array<{ key: string; value: VariableValue }>;
-    pointers?: Pointer[];
+    pointers?: HashMapPointer[];
+    keepPointers?: boolean;
     highlightedKeys?: string[];
   };
 }
@@ -76,9 +81,14 @@ export interface RenderedVisualizer {
   visualization: ReactNode;
 }
 
-export interface ExpressionPointersResult {
-  pointers: Pointer[];
+export interface ArrayExpressionPointersResult {
+  pointers: ArrayPointer[];
   highlightedIndices: number[];
+}
+
+export interface HashMapExpressionPointersResult {
+  pointers: HashMapPointer[];
+  highlightedKeys: string[];
 }
 
 export function filterUserTrace(trace: TraceStep[]): TraceStep[] {
@@ -184,10 +194,10 @@ export function parsePythonIndices(
   };
 }
 
-export function expressionPointers(
+export function arrayExpressionPointers(
   currentStep: TraceStep,
   varName: string,
-): ExpressionPointersResult {
+): ArrayExpressionPointersResult {
   if (!currentStep?.expression) {
     return { pointers: [], highlightedIndices: [] };
   }
@@ -197,7 +207,7 @@ export function expressionPointers(
     varName,
   );
 
-  const pointers: Pointer[] = variables
+  const pointers: ArrayPointer[] = variables
     .map((name) => {
       const value = currentStep.variables?.[name];
       if (typeof value !== "number" || Number.isNaN(value)) {
@@ -208,7 +218,7 @@ export function expressionPointers(
         index: value,
       };
     })
-    .filter((pointer): pointer is Pointer => pointer !== null);
+    .filter((pointer): pointer is ArrayPointer => pointer !== null);
 
   const pointerIndices = pointers.map((p) => p.index);
   const highlightedIndices = Array.from(
@@ -218,6 +228,53 @@ export function expressionPointers(
   return {
     pointers,
     highlightedIndices,
+  };
+}
+
+export function hashMapExpressionPointers(
+  currentStep: TraceStep,
+  varName: string,
+): HashMapExpressionPointersResult {
+  if (!currentStep?.expression) {
+    return { pointers: [], highlightedKeys: [] };
+  }
+
+  const escapedVarName = varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const accessPattern = new RegExp(
+    `\\b${escapedVarName}\\b\\s*\\[\\s*(?:"([^"]*)"|'([^']*)'|(-?\\d+)|([a-zA-Z_][a-zA-Z0-9_]*))\\s*\\]`,
+    "g",
+  );
+  const pointers: HashMapPointer[] = [];
+  const highlightedKeys = new Set<string>();
+  let match: RegExpExecArray | null;
+
+  while ((match = accessPattern.exec(currentStep.expression)) !== null) {
+    const literalKey = match[1] ?? match[2] ?? match[3];
+    if (literalKey !== undefined) {
+      highlightedKeys.add(literalKey);
+      continue;
+    }
+
+    const name = match[4];
+    if (!name) continue;
+
+    const value = currentStep.variables?.[name];
+    if (typeof value !== "string" && typeof value !== "number") continue;
+
+    const key = String(value);
+    if (
+      !pointers.some(
+        (pointer) => pointer.name === name && pointer.key === key,
+      )
+    ) {
+      pointers.push({ name, key });
+    }
+    highlightedKeys.add(key);
+  }
+
+  return {
+    pointers,
+    highlightedKeys: Array.from(highlightedKeys),
   };
 }
 
@@ -232,8 +289,7 @@ export function getVisualizers(currentStep: TraceStep): VisualizerConfig[] {
 
   if (arrayCandidates.length > 0) {
     arrayCandidates.forEach(([varName, varValue]) => {
-      // Destructure both properties directly from expressionPointers
-      const { pointers, highlightedIndices } = expressionPointers(
+      const { pointers, highlightedIndices } = arrayExpressionPointers(
         currentStep,
         varName,
       );
@@ -245,7 +301,7 @@ export function getVisualizers(currentStep: TraceStep): VisualizerConfig[] {
           data: varValue as number[],
           pointers,
           keepPointers: true,
-          highlightedIndices, // Now includes literal indices as well as pointer locations
+          highlightedIndices,
         },
       });
     });
@@ -257,9 +313,12 @@ export function getVisualizers(currentStep: TraceStep): VisualizerConfig[] {
   );
 
   if (objectCandidates.length > 0) {
-    const pointers = undefined;
-
     objectCandidates.forEach(([varName, varValue]) => {
+      const { pointers, highlightedKeys } = hashMapExpressionPointers(
+        currentStep,
+        varName,
+      );
+
       visualizers.push({
         name: varName,
         type: "hashmap",
@@ -268,7 +327,8 @@ export function getVisualizers(currentStep: TraceStep): VisualizerConfig[] {
             varValue as Record<string, VariableValue>,
           ).map(([key, value]) => ({ key, value })),
           pointers,
-          highlightedKeys: [],
+          keepPointers: true,
+          highlightedKeys,
         },
       });
     });

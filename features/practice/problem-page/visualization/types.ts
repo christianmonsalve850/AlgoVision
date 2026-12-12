@@ -25,3 +25,24 @@ export type ExecutionTraceProps = {
 export type ExecutionTrace = {
   steps: ExecutionStep[];
 }
+
+export type PointerColor =
+  | "purple"
+  | "emerald"
+  | "amber"
+  | "rose"
+  | "cyan";
+
+export interface ArrayPointer {
+  name: string;
+  index: number;
+  color?: PointerColor;
+}
+
+export interface HashMapPointer {
+  name: string;
+  key: string;
+  color?: PointerColor;
+}
+
+export type Pointer = ArrayPointer;
