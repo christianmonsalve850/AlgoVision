@@ -231,6 +231,328 @@ export function arrayExpressionPointers(
   };
 }
 
+/**
+ * Reads a balanced Python delimiter group while respecting quoted strings.
+ * Example: extracts `items[i]` from the brackets in `table[items[i]]`.
+ */
+function readPythonDelimited(
+  expression: string,
+  start: number,
+): { content: string; end: number } | null {
+  const pairs: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
+  const first = expression[start];
+  if (!pairs[first]) return null;
+
+  const stack = [pairs[first]];
+  let quote: "'" | '"' | null = null;
+  let escaped = false;
+
+  for (let index = start + 1; index < expression.length; index += 1) {
+    const character = expression[index];
+
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+      } else if (character === "\\") {
+        escaped = true;
+      } else if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+
+    if (character === "'" || character === '"') {
+      quote = character;
+    } else if (pairs[character]) {
+      stack.push(pairs[character]);
+    } else if (character === stack[stack.length - 1]) {
+      stack.pop();
+      if (stack.length === 0) {
+        return {
+          content: expression.slice(start + 1, index),
+          end: index + 1,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Splits Python arguments on commas outside nested groups and strings.
+ * Example: `key, fallback(x, y)` becomes two arguments.
+ */
+function splitPythonArguments(expression: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let quote: "'" | '"' | null = null;
+  let escaped = false;
+  const stack: string[] = [];
+  const closingFor: Record<string, string> = {
+    "(": ")",
+    "[": "]",
+    "{": "}",
+  };
+
+  for (let index = 0; index < expression.length; index += 1) {
+    const character = expression[index];
+
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+      } else if (character === "\\") {
+        escaped = true;
+      } else if (character === quote) {
+        quote = null;
+      }
+      continue;
+    }
+
+    if (character === "'" || character === '"') {
+      quote = character;
+    } else if (closingFor[character]) {
+      stack.push(closingFor[character]);
+    } else if (character === stack[stack.length - 1]) {
+      stack.pop();
+    } else if (character === "," && stack.length === 0) {
+      parts.push(expression.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+
+  const last = expression.slice(start).trim();
+  if (last) parts.push(last);
+  return parts;
+}
+
+/**
+ * Decodes a quoted Python string and its common escape sequences.
+ * Example: `'it\'s'` becomes `it's`.
+ */
+function decodePythonStringLiteral(expression: string): string | null {
+  const quote = expression[0];
+  if (
+    (quote !== "'" && quote !== '"') ||
+    expression[expression.length - 1] !== quote
+  ) {
+    return null;
+  }
+
+  let decoded = "";
+  for (let index = 1; index < expression.length - 1; index += 1) {
+    const character = expression[index];
+    if (character !== "\\") {
+      decoded += character;
+      continue;
+    }
+
+    index += 1;
+    const escaped = expression[index];
+    const escapeValues: Record<string, string> = {
+      "0": "\0",
+      a: "\x07",
+      b: "\b",
+      f: "\f",
+      n: "\n",
+      r: "\r",
+      t: "\t",
+      v: "\x0b",
+      "\\": "\\",
+      "'": "'",
+      '"': '"',
+    };
+    decoded += escapeValues[escaped] ?? escaped;
+  }
+
+  return decoded;
+}
+
+/**
+ * Resolves literals, variables, and nested indexing from the trace snapshot.
+ * Example: with `items = ["a", "b"]` and `i = 1`, `items[i]` resolves to `"b"`.
+ */
+function resolvePythonValue(
+  expression: string,
+  variables: VariablesMap,
+  depth = 0,
+): VariableValue {
+  const valueExpression = expression.trim();
+  if (!valueExpression || depth > 10) return undefined;
+
+  const stringValue = decodePythonStringLiteral(valueExpression);
+  if (stringValue !== null) return stringValue;
+
+  if (/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(valueExpression)) {
+    return Number(valueExpression);
+  }
+
+  const identifierMatch = valueExpression.match(
+    /^[a-zA-Z_][a-zA-Z0-9_]*$/,
+  );
+  if (identifierMatch) {
+    return variables[identifierMatch[0]];
+  }
+
+  if (valueExpression.startsWith("(") && valueExpression.endsWith(")")) {
+    const delimited = readPythonDelimited(valueExpression, 0);
+    if (delimited?.end === valueExpression.length) {
+      return resolvePythonValue(
+        delimited.content,
+        variables,
+        depth + 1,
+      );
+    }
+  }
+
+  if (valueExpression.endsWith("]")) {
+    const stack: number[] = [];
+    let quote: "'" | '"' | null = null;
+    let escaped = false;
+    let openingIndex = -1;
+
+    for (let index = 0; index < valueExpression.length; index += 1) {
+      const character = valueExpression[index];
+      if (quote) {
+        if (escaped) escaped = false;
+        else if (character === "\\") escaped = true;
+        else if (character === quote) quote = null;
+        continue;
+      }
+      if (character === "'" || character === '"') quote = character;
+      else if (character === "[") stack.push(index);
+      else if (character === "]") {
+        openingIndex = stack.pop() ?? -1;
+      }
+    }
+
+    if (openingIndex > 0) {
+      const base = resolvePythonValue(
+        valueExpression.slice(0, openingIndex),
+        variables,
+        depth + 1,
+      );
+      const indexValue = resolvePythonValue(
+        valueExpression.slice(openingIndex + 1, -1),
+        variables,
+        depth + 1,
+      );
+      if (Array.isArray(base) && typeof indexValue === "number") {
+        return base[indexValue];
+      }
+      if (
+        base !== null &&
+        typeof base === "object" &&
+        !Array.isArray(base) &&
+        (typeof indexValue === "string" || typeof indexValue === "number")
+      ) {
+        return base[String(indexValue)];
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Converts a key expression to a string key and optional pointer label.
+ * Example: `key` with `key = "name"` yields key `"name"` and label `key`.
+ */
+function resolveHashMapKey(
+  expression: string,
+  variables: VariablesMap,
+): { key: string; pointerName?: string } | null {
+  const keyExpression = expression.trim();
+  if (!keyExpression) return null;
+
+  const literalString = decodePythonStringLiteral(keyExpression);
+  if (literalString !== null) return { key: literalString };
+
+  const literalNumber = keyExpression.match(
+    /^-?(?:\d+(?:\.\d*)?|\.\d+)$/,
+  );
+  if (literalNumber) return { key: String(Number(keyExpression)) };
+
+  const value = resolvePythonValue(keyExpression, variables);
+  if (typeof value !== "string" && typeof value !== "number") return null;
+
+  return {
+    key: String(value),
+    pointerName: keyExpression,
+  };
+}
+
+/**
+ * Finds an assignment `=` outside strings and nested groups.
+ * Example: finds `=` in `name = call(x=1)`, not the nested argument's `=`.
+ */
+function findTopLevelAssignment(expression: string): number {
+  let quote: "'" | '"' | null = null;
+  let escaped = false;
+  const stack: string[] = [];
+  const closingFor: Record<string, string> = {
+    "(": ")",
+    "[": "]",
+    "{": "}",
+  };
+
+  for (let index = 0; index < expression.length; index += 1) {
+    const character = expression[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === quote) quote = null;
+      continue;
+    }
+    if (character === "'" || character === '"') quote = character;
+    else if (closingFor[character]) stack.push(closingFor[character]);
+    else if (character === stack[stack.length - 1]) stack.pop();
+    else if (
+      character === "=" &&
+      stack.length === 0 &&
+      expression[index - 1] !== "=" &&
+      expression[index + 1] !== "="
+    ) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Finds a mapping-entry `:` outside strings and nested groups.
+ * Example: finds the separator in `"name": call(x, y)`.
+ */
+function findTopLevelColon(expression: string): number {
+  let quote: "'" | '"' | null = null;
+  let escaped = false;
+  const stack: string[] = [];
+  const closingFor: Record<string, string> = {
+    "(": ")",
+    "[": "]",
+    "{": "}",
+  };
+
+  for (let index = 0; index < expression.length; index += 1) {
+    const character = expression[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === quote) quote = null;
+      continue;
+    }
+    if (character === "'" || character === '"') quote = character;
+    else if (closingFor[character]) stack.push(closingFor[character]);
+    else if (character === stack[stack.length - 1]) stack.pop();
+    else if (character === ":" && stack.length === 0) return index;
+  }
+  return -1;
+}
+
+/**
+ * Finds accessed or constructed keys and variable-based pointer badges.
+ * Example: `table[items[i]]` highlights the key resolved from `items[i]`.
+ */
 export function hashMapExpressionPointers(
   currentStep: TraceStep,
   varName: string,
@@ -239,37 +561,133 @@ export function hashMapExpressionPointers(
     return { pointers: [], highlightedKeys: [] };
   }
 
+  const expression = currentStep.expression;
+  const variables = currentStep.variables ?? {};
   const escapedVarName = varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const accessPattern = new RegExp(
-    `\\b${escapedVarName}\\b\\s*\\[\\s*(?:"([^"]*)"|'([^']*)'|(-?\\d+)|([a-zA-Z_][a-zA-Z0-9_]*))\\s*\\]`,
-    "g",
-  );
   const pointers: HashMapPointer[] = [];
   const highlightedKeys = new Set<string>();
-  let match: RegExpExecArray | null;
 
-  while ((match = accessPattern.exec(currentStep.expression)) !== null) {
-    const literalKey = match[1] ?? match[2] ?? match[3];
-    if (literalKey !== undefined) {
-      highlightedKeys.add(literalKey);
-      continue;
-    }
+  /**
+   * Adds a resolved key and, when applicable, a pointer for its expression.
+   * Example: `key` with value `"id"` highlights `"id"` and adds pointer `key`.
+   */
+  const addKey = (keyExpression: string) => {
+    const resolved = resolveHashMapKey(keyExpression, variables);
+    if (!resolved) return;
 
-    const name = match[4];
-    if (!name) continue;
-
-    const value = currentStep.variables?.[name];
-    if (typeof value !== "string" && typeof value !== "number") continue;
-
-    const key = String(value);
+    highlightedKeys.add(resolved.key);
     if (
+      resolved.pointerName &&
       !pointers.some(
-        (pointer) => pointer.name === name && pointer.key === key,
+        (pointer) =>
+          pointer.name === resolved.pointerName &&
+          pointer.key === resolved.key,
       )
     ) {
-      pointers.push({ name, key });
+      pointers.push({
+        name: resolved.pointerName,
+        key: resolved.key,
+      });
     }
-    highlightedKeys.add(key);
+  };
+
+  /**
+   * Reads and splits the arguments of a call starting at its opening `(`.
+   * Example: `table.get(key, None)` returns `key` and `None`.
+   */
+  const readCallArguments = (openParenIndex: number) => {
+    const call = readPythonDelimited(expression, openParenIndex);
+    return call ? splitPythonArguments(call.content) : null;
+  };
+
+  const accessPattern = new RegExp(
+    `\\b${escapedVarName}\\b\\s*(\\[|\\.\\s*get\\s*\\()`,
+    "g",
+  );
+  let match: RegExpExecArray | null;
+  while ((match = accessPattern.exec(expression)) !== null) {
+    const opener = match.index + match[0].lastIndexOf(
+      match[1].startsWith("[") ? "[" : "(",
+    );
+    if (match[1].startsWith("[")) {
+      const access = readPythonDelimited(expression, opener);
+      if (access) addKey(access.content);
+    } else {
+      const args = readCallArguments(opener);
+      if (args?.length) addKey(args[0]);
+    }
+  }
+
+  const classGetPattern = /\bdict\s*\.\s*get\s*\(/g;
+  while ((match = classGetPattern.exec(expression)) !== null) {
+    const openParenIndex = match.index + match[0].lastIndexOf("(");
+    const args = readCallArguments(openParenIndex);
+    if (args && args.length >= 2 && args[0].trim() === varName) {
+      addKey(args[1]);
+    }
+  }
+
+  const constructorPattern = new RegExp(
+    `\\b${escapedVarName}\\b\\s*=\\s*dict\\s*\\(`,
+  );
+  const constructorMatch = constructorPattern.exec(expression);
+  if (constructorMatch) {
+    const openParenIndex =
+      constructorMatch.index + constructorMatch[0].lastIndexOf("(");
+    const args = readCallArguments(openParenIndex) ?? [];
+    for (const [argumentIndex, argument] of args.entries()) {
+      const assignmentIndex = findTopLevelAssignment(argument);
+      if (assignmentIndex >= 0) {
+        const keyword = argument.slice(0, assignmentIndex).trim();
+        if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(keyword)) {
+          highlightedKeys.add(keyword);
+        }
+        continue;
+      }
+
+      const source = argument.trim();
+      const sourceValue = resolvePythonValue(source, variables);
+      if (
+        sourceValue !== null &&
+        typeof sourceValue === "object" &&
+        !Array.isArray(sourceValue)
+      ) {
+        Object.keys(sourceValue).forEach((key) => highlightedKeys.add(key));
+      } else if (
+        source.startsWith("{") &&
+        source.endsWith("}")
+      ) {
+        const literal = readPythonDelimited(source, 0);
+        if (literal) {
+          for (const pair of splitPythonArguments(literal.content)) {
+            const keySeparator = findTopLevelColon(pair);
+            if (keySeparator >= 0) {
+              const resolvedKey = resolveHashMapKey(
+                pair.slice(0, keySeparator),
+                variables,
+              );
+              if (resolvedKey) highlightedKeys.add(resolvedKey.key);
+            }
+          }
+        }
+      } else if (argumentIndex === 0 && source.startsWith("[") && source.endsWith("]")) {
+        const pairs = readPythonDelimited(source, 0);
+        if (pairs) {
+          for (const pair of splitPythonArguments(pairs.content)) {
+            const tuple = pair.trim();
+            if (!tuple.startsWith("(") || !tuple.endsWith(")")) continue;
+            const tupleContent = readPythonDelimited(tuple, 0);
+            const firstElement = tupleContent
+              ? splitPythonArguments(tupleContent.content)[0]
+              : undefined;
+            if (firstElement) {
+              const resolvedKey = resolveHashMapKey(firstElement, variables);
+              if (resolvedKey) highlightedKeys.add(resolvedKey.key);
+            }
+          }
+        }
+      }
+    }
   }
 
   return {
