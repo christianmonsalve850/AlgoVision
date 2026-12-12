@@ -7,34 +7,56 @@ TraceStep → language adapter → AccessEvent[] → structure interpreters
           → visualizer configs → React visualizer components
 ```
 
-## Planned module layout
+## Module layout
 
 ```text
 visualization/
-  access-events/       Shared normalized event contract
+  access-events/       Shared normalized event contract for structure access
+  components/
+    common/            Trace controls, variable state, and the visualization panel
+    visualizers/       React components that draw data structures
   languages/
-    adapter.ts         Adapter interface
+    adapter.ts         Contract for language-specific trace adapters
     python/
-      expressions/     Python token, literal, and expression parsing
+      expressions/     Python delimiter, literal, and expression parsing
       structures/
-        array/         Python array access extraction
-        hashmap/       Python mapping access extraction
-    javascript/        Future language adapter
+        array/          Python array access extraction
+        hashmap/        Python mapping access extraction
+    javascript/        Reserved for a future language adapter
   structures/
-    interpreter.ts     Structure interpreter interface
-    array/             Array event interpretation and visualization config
-    hashmap/           Hash map event interpretation and visualization config
-  registry/            Select adapter/interpreters and build renderable configs
-  components/          Shared panels and structure visualizer components
+    interpreter.ts     Contract for structure-specific event interpreters
+    array/              Array event interpretation and visualizer config creation
+    hashmap/            Hash map event interpretation and visualizer config creation
+  registry/             Select adapters/interpreters and render visualizer configs
+  trace/                Language-independent trace filtering and variable formatting
 ```
 
-Language modules should report what source syntax accessed, without deciding
-how that access is displayed. Structure interpreters should consume normalized
-events and trace values, without parsing source syntax or importing React.
-Components should only render the configs they receive.
+### Folder responsibilities
+
+- **`access-events/`** defines the language-neutral event shape: which structure
+  was accessed, the operation, and its index or key. It contains no parsing or UI.
+- **`components/common/`** contains the shared execution trace panel, step and
+  playback controls, placeholder, and variable display. These components
+  coordinate the visualization UI without interpreting source syntax.
+- **`components/visualizers/`** contains the React renderers for individual
+  structures, plus their view-specific controls. They receive prepared data,
+  pointers, and highlights as props.
+- **`languages/`** translates source-language expressions into normalized
+  access events. `adapter.ts` defines the adapter contract. Each language folder
+  owns parsing rules for that language; Python’s `expressions/` holds reusable
+  expression readers and value resolution, while `structures/array/` and
+  `structures/hashmap/` extract accesses for those structures.
+- **`structures/`** interprets normalized events alongside a trace snapshot and
+  creates the props/config needed by a structure visualizer. Its interpreter
+  contract is in `interpreter.ts`; each structure has its own implementation.
+- **`registry/`** connects the selected language adapter and structure
+  interpreters, builds the visualizer configs, and maps supported configs to
+  React components.
+- **`trace/`** holds language- and structure-independent helpers for filtering
+  trace steps and displaying variable values.
 
 The pipeline currently supports Python array and hash map access events.
 Language selection is centralized in the registry; when trace steps carry an
-explicit language identifier, route to the matching adapter there. Add each
-structure by implementing an interpreter and registering it, without adding
-language parsing or React rendering to the trace helpers.
+explicit language identifier, route to the matching adapter there. Add a
+structure by implementing an interpreter and registering it; add a language by
+implementing its adapter and syntax-specific extraction modules.
