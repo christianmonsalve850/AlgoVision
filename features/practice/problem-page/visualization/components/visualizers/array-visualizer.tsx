@@ -2,18 +2,13 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useMemo, useState, SetStateAction, Dispatch } from "react";
-
-export interface Pointer {
-  name: string;
-  index: number;
-  color?: "purple" | "emerald" | "amber" | "rose" | "cyan";
-}
+import type { ArrayPointer } from "@/features/practice/problem-page/visualization/types";
 
 export interface ArrayVisualizerProps {
   /** The target array to render */
   data: number[];
   /** Pointers currently pointing to indices in the array */
-  pointers?: Pointer[];
+  pointers?: ArrayPointer[];
   /** Keep the last non-empty pointers and highlights visible until new ones are provided */
   keepPointers?: boolean;
   /** Highlighted indices (e.g. active comparison or read) */
@@ -43,7 +38,7 @@ export function ArrayVisualizer({
   className = "",
 }: ArrayVisualizerProps) {
   const maxVal = useMemo(() => Math.max(...data, 1), [data]);
-  const [lastPointers, setLastPointers] = useState<Pointer[]>([]);
+  const [lastPointers, setLastPointers] = useState<ArrayPointer[]>([]);
   const [lastHighlightedIndices, setLastHighlightedIndices] = useState<
     number[]
   >([]);
@@ -72,7 +67,7 @@ export function ArrayVisualizer({
       : highlightedIndices;
 
   const pointersByIndex = useMemo(() => {
-    const map = new Map<number, Pointer[]>();
+    const map = new Map<number, ArrayPointer[]>();
     displayedPointers.forEach((p) => {
       if (p.index >= 0 && p.index < data.length) {
         const existing = map.get(p.index) || [];
