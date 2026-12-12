@@ -3,10 +3,8 @@ import { VariableState } from "@/features/practice/problem-page/visualization/co
 import { ExecutionStep } from "@/features/practice/problem-page/visualization/components/common/execution-step";
 import { ExecutionTrace } from "@/features/practice/problem-page/visualization/components/common/execution-trace";
 import { useTraceStore } from "@/features/practice/problem-page/stores/use-trace-store";
-import {
-  filterUserTrace,
-  returnVisualizer,
-} from "@/features/practice/problem-page/visualization/utils";
+import { filterUserTrace } from "@/features/practice/problem-page/visualization/trace/filter-user-trace";
+import { renderVisualizers } from "@/features/practice/problem-page/visualization/registry/render-visualizers";
 import { VisualizationPlaceholder } from "@/features/practice/problem-page/visualization/components/common/visualization-placeholder";
 import type { TraceStep } from "@/lib/trace-types";
 import {
@@ -47,7 +45,7 @@ export function ProblemVisualizationPanel() {
     if (!currentStep) return [];
 
     // Get all rendered visualizers for the current step
-    const visualizers = returnVisualizer(currentStep, arrayModes);
+    const visualizers = renderVisualizers(currentStep, arrayModes);
 
     return visualizers.map((viz) => ({
       name: viz.name,

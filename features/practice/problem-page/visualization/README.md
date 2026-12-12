@@ -33,6 +33,8 @@ how that access is displayed. Structure interpreters should consume normalized
 events and trace values, without parsing source syntax or importing React.
 Components should only render the configs they receive.
 
-The existing `utils.ts` pipeline is still active. Migrate one structure at a
-time: first arrays, then hash maps; connect each migrated interpreter through a
-registry, and remove the old logic only after its callers have moved.
+The pipeline currently supports Python array and hash map access events.
+Language selection is centralized in the registry; when trace steps carry an
+explicit language identifier, route to the matching adapter there. Add each
+structure by implementing an interpreter and registering it, without adding
+language parsing or React rendering to the trace helpers.

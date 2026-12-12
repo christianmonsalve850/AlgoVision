@@ -1,5 +1,3 @@
-import type { VariableValue } from "@/lib/trace-types";
-
 /** Language-neutral description of a source-level data structure access. */
 export type AccessEvent =
   | {
@@ -15,10 +13,9 @@ export type AccessEvent =
       pointerName?: string;
     };
 
-export type AccessOperation = "read" | "write" | "delete" | "contains";
-
-/** A trace step's values let interpreters validate and resolve events. */
-export interface AccessEventContext {
-  variables: Record<string, VariableValue>;
-  expression: string;
-}
+export type AccessOperation =
+  | "read"
+  | "write"
+  | "delete"
+  | "contains"
+  | "construct";
