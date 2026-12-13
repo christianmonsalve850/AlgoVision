@@ -6,7 +6,7 @@ import { ProblemVisualizationPanel } from "@/features/practice/problem-page/visu
 import type { ProblemPageShellProps } from "@/features/practice/problem-page/problem/types";
 import { PlaybackControls } from "@/features/practice/problem-page/playback-controls";
 import type { PlaybackSpeed } from "@/features/practice/problem-page/types";
-import { filterUserTrace } from "@/features/practice/problem-page/visualization/utils";
+import { filterUserTrace } from "@/features/practice/problem-page/visualization/trace/filter-user-trace";
 import { useTraceStore } from "@/features/practice/problem-page/stores/use-trace-store";
 import { ProblemPageHeader } from "@/features/practice/problem-page/problem-page-header";
 import { useEffect, useState } from "react";

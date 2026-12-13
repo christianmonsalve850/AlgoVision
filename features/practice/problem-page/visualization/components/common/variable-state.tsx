@@ -1,6 +1,6 @@
 import { Braces } from "lucide-react";
 import type { VariablesMap } from "@/lib/trace-types";
-import { getDisplayVariables, formatValue, getTypeLabel } from "@/features/practice/problem-page/visualization/utils";
+import { getDisplayVariables, formatValue, getTypeLabel } from "@/features/practice/problem-page/visualization/trace/variables";
 import { useEffect, useMemo, useState } from "react";
 
 type VariableStateProps = {
