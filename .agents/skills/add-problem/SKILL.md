@@ -71,7 +71,7 @@ WHERE LOWER(title) = LOWER('<TITLE>');
 ### Step 3: Author Problem Content
 When drafting a new problem from a user prompt, LeetCode-style specification, or problem title:
 
-Description (`problems.description`):
+**Description (`problems.description`)**:
 
 Write clean, readable Markdown matching existing problems in `public.problems`.
 
@@ -81,27 +81,40 @@ Highlight algorithmic complexity requirements in bold inline code (e.g., O(log n
 
 Use bulleted lists (`*`) or numbered lists (`1.`) for rules and conditions, and blockquotes (`> **Notice:** ...`) for critical edge-case notes.
 
-Examples (`problem_examples`):
+**Examples (`problem_examples`)**:
 
 Provide 2–3 representative examples covering standard cases and at least one boundary/edge case.
 
 Keep `input` and `output` concise and consistent with parameter names in the starter code.
 
-Starter Code (`problem_starter_code`):
+**Starter Code (`problem_starter_code`)**:
 
 Provide clean, idiomatic signatures for supported languages (defaulting to Python unless otherwise requested).
 
 Include clear parameter names and type annotations (e.g., `def solve(nums: list[int], target: int) -> list[int]:`).
 
-Test Cases (test_cases):
+#### Data Structure-Specific Starter Code
 
-Generate at least 10 test cases covering:
+For every tree problem, the Python starter code must begin with this definition, before the solution signature:
 
-Happy paths: Exact matches for the visible examples (`is_hidden = false`).
+```python
+# Definition for a binary tree node.
+# class TreeNode:
+#     def __init__(self, val=0, left=None, right=None):
+#         self.val = val
+#         self.left = left
+#         self.right = right
+```
 
-Boundary bounds: Empty inputs, single-element arrays, minimum/maximum constraints, negative values (`is_hidden = true`).
+**Test Cases (test_cases)**:
 
-Algorithmic edge cases: Duplicate values, disconnected components, cycles, already-sorted/reverse-sorted inputs, or worst-case time complexity inputs (`is_hidden = true`).
+Generate at least 15 test cases covering:
+
+**Happy paths**: Exact matches for the visible examples (`is_hidden = false`).
+
+**Boundary bounds**: Empty inputs, single-element arrays, minimum/maximum constraints, negative values (`is_hidden = true`).
+
+**Algorithmic edge cases**: Duplicate values, disconnected components, cycles, already-sorted/reverse-sorted inputs, or worst-case time complexity inputs (`is_hidden = true`).
 
 ### Step 4: Insert Atomically via SQL Transaction
 Wrap all inserts inside a `BEGIN; ... COMMIT;` SQL transaction using CTEs (`WITH new_problem AS (...)`) so that if any child insert fails, no orphaned problem row is left behind:
