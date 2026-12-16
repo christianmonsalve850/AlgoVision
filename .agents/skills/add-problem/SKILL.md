@@ -17,6 +17,13 @@ Insert records in this exact order:
    - `title`: `text` (Required — e.g., `"Two Sum"`, `"Valid Parentheses"`)
    - `difficulty`: `text` (Required — strictly `"Easy"`, `"Medium"`, or `"Hard"`)
    - `description`: `text` (Required — Markdown-formatted problem statement, constraints, and follow-ups)
+   - `pattern`: `text` (Required — must match one of the supported pattern names below; do not use UI filter labels like `"Recommended"` or `"All"`):
+    - `"Hash Table"`, `"Binary Search"`, `"Two Pointers"`, `"Sliding Window"`, `"Linked List"`, `"Stack"`, `"Tree Traversal"`, `"Dynamic Programming"`, `"DFS/BFS"`, `"Topological Sort"`, `"Fast & Slow Pointers"`, `"Intervals"`
+   - `constraints`: `text[]` (Problem input bounds and constraints — e.g., array length or node count limits; verify exact column type in table definition before inserting)
+   - `hints`: `text[]` (Progressive hints for solving the problem — e.g., ["Hint 1...", "Hint 2..."]; verify exact column type in table definition before inserting)
+   - `is_recommended`: `boolean` (Whether the problem is featured under the "Recommended" filter — e.g., true or false)
+
+   - `function_name`: text (Entrypoint function/method name invoked by the runner — e.g., "twoSum", "inorderTraversal", "floodFill")
    - `function_parameter_defaults`: `jsonb` (Default sample inputs keyed by parameter name — e.g., `{"nums": [2, 7, 11, 15], "target": 9}`)
    - `default_parameter_expected_output`: `jsonb` (Expected output corresponding to function_parameter_defaults — e.g., `[0, 1]`)
    - *(Optional columns if applicable: `lesson_id`, `category`, `slug` — verify exact columns before inserting)*
@@ -103,15 +110,33 @@ Wrap all inserts inside a `BEGIN; ... COMMIT;` SQL transaction using CTEs (`WITH
 BEGIN;
 
 WITH new_problem AS (
-  INSERT INTO public.problems (title, difficulty, description, function_parameter_defaults, default_parameter_expected_output)
-  VALUES (
-    '<TITLE>',
-    '<Easy|Medium|Hard>',
-    $$<MARKDOWN_DESCRIPTION>$$,
-    '{"nums": [2, 7, 11, 15], "target": 9}'::jsonb,
-    '[0, 1]'::jsonb
-  )
-  RETURNING id
+  INSERT INTO public.problems (
+  title,
+  difficulty,
+  description,
+  pattern,
+  constraints,
+  hints,
+  is_recommended,
+  function_name,
+  function_parameters,
+  function_parameter_defaults,
+  default_parameter_expected_output
+)
+VALUES (
+  '<TITLE>',
+  '<Easy|Medium|Hard>',
+  $$<MARKDOWN_DESCRIPTION>$$,
+  '<PATTERN>',
+  '["<CONSTRAINT_1>", "<CONSTRAINT_2>"]'::jsonb,
+  '["<HINT_1>", "<HINT_2>"]'::jsonb,
+  false,
+  '<FUNCTION_NAME>',
+  ARRAY['<PARAM_1>', '<PARAM_2>'],
+  '{"<PARAM_1>": <VAL_1>, "<PARAM_2>": <VAL_2>}'::jsonb,
+  '<EXPECTED_OUTPUT>'::jsonb
+)
+RETURNING id;
 ),
 inserted_examples AS (
   INSERT INTO public.problem_examples (problem_id, input, output, explanation)
