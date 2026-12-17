@@ -37,7 +37,7 @@ Insert records in this exact order:
 
 3. **`public.problem_starter_code`** (References `problems.id`)
    - `problem_id`: `uuid` (Foreign key -> `problems.id`)
-   - `language`: `text` (e.g., `"python"`, `"javascript"`, `"typescript"`, `"java"`)
+   - `language`: `text` (e.g., `"Python"`, `"JavaScript"`, `"TypeScript"`, `"Java"`)
    - `code`: `text` (Function/class signature template with type hints and docstrings)
 
 4. **`public.test_cases`** (References `problems.id`)
