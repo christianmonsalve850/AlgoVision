@@ -1,5 +1,6 @@
 import contextlib
 import io
+from collections import deque
 from collections.abc import Mapping
 import time
 from typing import Any, List, Optional
@@ -20,6 +21,38 @@ class TreeNode:
         self.val = val
         self.left = left
         self.right = right
+
+
+def tree_to_level_order(root: TreeNode) -> list[Any]:
+    values = []
+    nodes = deque([root])
+    while nodes:
+        node = nodes.popleft()
+        if node is None:
+            values.append(None)
+            continue
+        values.append(node.val)
+        nodes.extend((node.left, node.right))
+
+    while values and values[-1] is None:
+        values.pop()
+    return values
+
+
+def _normalize_actual_output(
+    value: Any,
+    data_structures: list[str],
+    expected_output: Any = None,
+) -> Any:
+    if isinstance(value, TreeNode):
+        return tree_to_level_order(value)
+    if (
+        value is None
+        and expected_output == []
+        and any(item.lower() == "tree" for item in data_structures)
+    ):
+        return []
+    return value
 
 
 def _execution_namespace(data_structures: list[str]) -> dict[str, Any]:
@@ -57,10 +90,16 @@ def _build_tree(values: Any) -> TreeNode | None:
 def _prepare_inputs(inputs: dict[str, Any] | list[Any], data_structures: list[str]):
     if not any(value.lower() == "tree" for value in data_structures):
         return inputs
-    if isinstance(inputs, dict) and "root" in inputs:
-        return {**inputs, "root": _build_tree(inputs["root"])}
+    if isinstance(inputs, dict):
+        return {
+            key: _build_tree(value) if isinstance(value, list) else value
+            for key, value in inputs.items()
+        }
     if isinstance(inputs, list) and inputs:
-        return [_build_tree(inputs[0]), *inputs[1:]]
+        return [
+            _build_tree(value) if isinstance(value, list) else value
+            for value in inputs
+        ]
     return inputs
 
 
@@ -108,6 +147,7 @@ def run_trace(
     function_name: str,
     max_trace_steps: int = 128,
     data_structures: list[str] | None = None,
+    expected_output: Any = None,
 ) -> dict[str, Any]:
     if not isinstance(source_code, str):
         raise ValueError("sourceCode must be a string")
@@ -171,7 +211,11 @@ def run_trace(
             "line": getattr(error, "lineno", None),
         }
     else:
-        result["actualOutput"] = serialize_value(actual_output)
+        result["actualOutput"] = serialize_value(
+            _normalize_actual_output(
+                actual_output, data_structures, expected_output
+            )
+        )
     return result
 
 
@@ -198,6 +242,9 @@ def run_traces(
             function_name=function_name,
             max_trace_steps=max_trace_steps,
             data_structures=data_structures,
+            expected_output=test_case.get(
+                "expected_output", test_case.get("expectedOutput")
+            ),
         )
         result["testCaseId"] = str(test_case.get("id", index))
         results.append(result)
@@ -279,6 +326,9 @@ def run_submission(
                     function(**_prepare_inputs(inputs, data_structures or []))
                     if isinstance(inputs, dict)
                     else function(*_prepare_inputs(inputs, data_structures or []))
+                )
+                actual_output = _normalize_actual_output(
+                    actual_output, data_structures or [], expected_output
                 )
 
             passed = _same_json_value(actual_output, expected_output)

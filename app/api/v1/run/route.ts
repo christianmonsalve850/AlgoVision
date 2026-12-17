@@ -88,7 +88,11 @@ export async function POST(request: Request) {
           className,
           functionName,
           dataStructures: problem?.data_structures ?? [],
-          testCases: (testCases ?? []).map(({ id, input }) => ({ id, input })),
+          testCases: (testCases ?? []).map(({ id, input, expected_output }) => ({
+            id,
+            input,
+            expectedOutput: expected_output,
+          })),
         });
         const expectedOutputs = new Map(
           (testCases ?? []).map(({ id, expected_output }) => [
