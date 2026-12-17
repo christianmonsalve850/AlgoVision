@@ -43,33 +43,33 @@ export function useProblemRunner ({
                         errorDetails: result.errorDetails ?? result.error,
                     };
                 } else {
-                    const evaluation = evaluateTrace(result.trace, functionName);
-                    const passed =
-                        evaluation.status === "success" &&
-                        isEqual(evaluation.actualOutput, result.expectedOutput);
+                    const traceEvaluation = evaluateTrace(
+                        result.trace,
+                        functionName,
+                    );
 
-                    testResult = {
-                        passed,
-                        status:
-                            evaluation.status === "error"
-                                ? "error"
-                                : passed
-                                  ? "passed"
-                                  : "failed",
-                        actualOutput:
-                            evaluation.status === "success"
-                                ? evaluation.actualOutput
-                                : undefined,
-                        expectedOutput: result.expectedOutput,
-                        error:
-                            evaluation.status === "error"
-                                ? evaluation.error
-                                : undefined,
-                        errorDetails:
-                            evaluation.status === "error"
-                                ? evaluation.errorDetails
-                                : undefined,
-                    };
+                    if (traceEvaluation.status === "error") {
+                        testResult = {
+                            passed: false,
+                            status: "error",
+                            actualOutput: undefined,
+                            expectedOutput: result.expectedOutput,
+                            error: traceEvaluation.error,
+                            errorDetails: traceEvaluation.errorDetails,
+                        };
+                    } else {
+                        const actualOutput = result.actualOutput;
+                        const passed = isEqual(actualOutput, result.expectedOutput);
+
+                        testResult = {
+                            passed,
+                            status: passed ? "passed" : "failed",
+                            actualOutput,
+                            expectedOutput: result.expectedOutput,
+                            error: undefined,
+                            errorDetails: undefined,
+                        };
+                    }
                 }
 
                 setTraceForCase(

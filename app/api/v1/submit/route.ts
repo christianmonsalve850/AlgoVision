@@ -78,7 +78,13 @@ export async function POST(request: Request) {
       .eq("problem_id", problemId)
       .order("order_index", { ascending: true });
 
-    if (testCaseError) {
+    const { data: problem, error: problemError } = await supabase
+      .from("problems")
+      .select("data_structures")
+      .eq("id", problemId)
+      .single();
+
+    if (testCaseError || problemError) {
       return NextResponse.json(
         {
           error: {
@@ -134,6 +140,7 @@ export async function POST(request: Request) {
           sourceCode,
           className,
           functionName,
+          dataStructures: problem?.data_structures ?? [],
           testCases: testCases ?? [],
         });
         const durationMs = Date.now() - startTime;

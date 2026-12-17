@@ -61,7 +61,13 @@ export async function POST(request: Request) {
       .eq("is_hidden", false)
       .order("order_index", { ascending: true });
 
-    if (testCaseError) {
+    const { data: problem, error: problemError } = await supabase
+      .from("problems")
+      .select("data_structures")
+      .eq("id", problemId)
+      .single();
+
+    if (testCaseError || problemError) {
       return NextResponse.json(
         {
           error: {
@@ -81,7 +87,12 @@ export async function POST(request: Request) {
           sourceCode,
           className,
           functionName,
-          testCases: (testCases ?? []).map(({ id, input }) => ({ id, input })),
+          dataStructures: problem?.data_structures ?? [],
+          testCases: (testCases ?? []).map(({ id, input, expected_output }) => ({
+            id,
+            input,
+            expectedOutput: expected_output,
+          })),
         });
         const expectedOutputs = new Map(
           (testCases ?? []).map(({ id, expected_output }) => [

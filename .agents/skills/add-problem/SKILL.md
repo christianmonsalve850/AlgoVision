@@ -22,11 +22,11 @@ Insert records in this exact order:
    - `constraints`: `text[]` (Problem input bounds and constraints — e.g., array length or node count limits; verify exact column type in table definition before inserting)
    - `hints`: `text[]` (Progressive hints for solving the problem — e.g., ["Hint 1...", "Hint 2..."]; verify exact column type in table definition before inserting)
    - `is_recommended`: `boolean` (Whether the problem is featured under the "Recommended" filter — e.g., true or false)
-
    - `function_name`: text (Entrypoint function/method name invoked by the runner — e.g., "twoSum", "inorderTraversal", "floodFill")
    - `function_parameter_defaults`: `jsonb` (Default sample inputs keyed by parameter name — e.g., `{"nums": [2, 7, 11, 15], "target": 9}`)
    - `default_parameter_expected_output`: `jsonb` (Expected output corresponding to function_parameter_defaults — e.g., `[0, 1]`)
    - *(Optional columns if applicable: `lesson_id`, `category`, `slug` — verify exact columns before inserting)*
+   - `data_structures`: `text[]` (List of data structures that are likely to be used for the problem, e.g. `["tree","stack","array"]`)
 
 2. **`public.problem_examples`** (References `problems.id`)
    - `problem_id`: `uuid` (Foreign key -> `problems.id`)
@@ -37,8 +37,8 @@ Insert records in this exact order:
 
 3. **`public.problem_starter_code`** (References `problems.id`)
    - `problem_id`: `uuid` (Foreign key -> `problems.id`)
-   - `language`: `text` (e.g., `"python"`, `"javascript"`, `"typescript"`, `"java"`)
-   - `code`: `text` (Function/class signature template with type hints and docstrings)
+   - `language`: `text` (e.g., `"Python"`, `"JavaScript"`, `"TypeScript"`, `"Java"`)
+   - `starter_code`: `text` (Function/class signature template with type hints and docstrings)
 
 4. **`public.test_cases`** (References `problems.id`)
    - `problem_id`: `uuid` (Foreign key -> `problems.id`)
@@ -134,20 +134,22 @@ WITH new_problem AS (
   function_name,
   function_parameters,
   function_parameter_defaults,
-  default_parameter_expected_output
+  default_parameter_expected_output,
+  data_structures
 )
 VALUES (
   '<TITLE>',
   '<Easy|Medium|Hard>',
   $$<MARKDOWN_DESCRIPTION>$$,
   '<PATTERN>',
-  '["<CONSTRAINT_1>", "<CONSTRAINT_2>"]'::jsonb,
-  '["<HINT_1>", "<HINT_2>"]'::jsonb,
+  ARRAY['<CONSTRAINT_1>', '<CONSTRAINT_2>']::jsonb,
+  ARRAY['<HINT_1>', '<HINT_2>'],
   false,
   '<FUNCTION_NAME>',
   ARRAY['<PARAM_1>', '<PARAM_2>'],
   '{"<PARAM_1>": <VAL_1>, "<PARAM_2>": <VAL_2>}'::jsonb,
-  '<EXPECTED_OUTPUT>'::jsonb
+  '<EXPECTED_OUTPUT>'::jsonb,
+  ARRAY['<DATA_STRUCTURE_1>', '<DATA_STRUCTURE_2>'],
 )
 RETURNING id;
 ),

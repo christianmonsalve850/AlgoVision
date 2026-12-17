@@ -6,6 +6,7 @@ interface ExecutionPayloadBase {
     sourceCode: string;
     className: string;
     functionName: string;
+    dataStructures?: string[];
 }
 
 export interface GradeExecutionPayload extends ExecutionPayloadBase {
@@ -30,6 +31,7 @@ export interface SingleTestExecutionPayload extends ExecutionPayloadBase {
 export interface TraceTestCase {
     id: string;
     input: Record<string, unknown> | unknown[];
+    expectedOutput?: unknown;
 }
 
 export type ExecutionPayload =

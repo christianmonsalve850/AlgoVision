@@ -15,6 +15,7 @@ def run_once(payload: dict[str, Any]) -> dict[str, Any]:
             test_cases=payload.get("testCases"),
             class_name=payload.get("className"),
             function_name=payload.get("functionName"),
+            data_structures=payload.get("dataStructures", []),
         )
 
     if operation == "grade":
@@ -23,6 +24,7 @@ def run_once(payload: dict[str, Any]) -> dict[str, Any]:
             test_cases=payload.get("testCases"),
             class_name=payload.get("className"),
             function_name=payload.get("functionName"),
+            data_structures=payload.get("dataStructures", []),
         )
 
     if operation == "test":
@@ -31,6 +33,7 @@ def run_once(payload: dict[str, Any]) -> dict[str, Any]:
             test_case=payload.get("testCase"),
             class_name=payload.get("className"),
             function_name=payload.get("functionName"),
+            data_structures=payload.get("dataStructures", []),
         )
 
     raise ValueError(f"Unsupported operation: {operation}")
