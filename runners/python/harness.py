@@ -2,7 +2,7 @@ import contextlib
 import io
 from collections.abc import Mapping
 import time
-from typing import Any, List
+from typing import Any, List, Optional
 
 from tracing.recorder import TraceRecorder
 from tracing.serializer import serialize_trace, serialize_value
@@ -13,6 +13,56 @@ MAX_USER_OUTPUT_BYTES = 10 * 1024
 IMPORT_LIST = {
     "List": List,
 }
+
+
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+
+def _execution_namespace(data_structures: list[str]) -> dict[str, Any]:
+    namespace = {"__name__": "__submission__", **IMPORT_LIST}
+    if any(value.lower() == "tree" for value in data_structures):
+        namespace.update({"TreeNode": TreeNode, "Optional": Optional})
+    return namespace
+
+
+def _build_tree(values: Any) -> TreeNode | None:
+    if values is None or values == [] or (
+        isinstance(values, list) and values[0] is None
+    ):
+        return None
+    if not isinstance(values, list):
+        raise ValueError("Tree input must be a level-order array")
+    root = TreeNode(values[0])
+    parents = [root]
+    index = 1
+    parent_index = 0
+    while index < len(values) and parent_index < len(parents):
+        parent = parents[parent_index]
+        parent_index += 1
+        if index < len(values) and values[index] is not None:
+            parent.left = TreeNode(values[index])
+            parents.append(parent.left)
+        index += 1
+        if index < len(values) and values[index] is not None:
+            parent.right = TreeNode(values[index])
+            parents.append(parent.right)
+        index += 1
+    return root
+
+
+def _prepare_inputs(inputs: dict[str, Any] | list[Any], data_structures: list[str]):
+    if not any(value.lower() == "tree" for value in data_structures):
+        return inputs
+    if isinstance(inputs, dict) and "root" in inputs:
+        return {**inputs, "root": _build_tree(inputs["root"])}
+    if isinstance(inputs, list) and inputs:
+        return [_build_tree(inputs[0]), *inputs[1:]]
+    return inputs
+
 
 class UserOutputLimitExceeded(Exception):
     pass
@@ -57,6 +107,7 @@ def run_trace(
     class_name: str,
     function_name: str,
     max_trace_steps: int = 128,
+    data_structures: list[str] | None = None,
 ) -> dict[str, Any]:
     if not isinstance(source_code, str):
         raise ValueError("sourceCode must be a string")
@@ -73,14 +124,13 @@ def run_trace(
     actual_output = None
     error = None
     duration = None
+    data_structures = data_structures or []
 
     try:
+        inputs = _prepare_inputs(inputs, data_structures)
         compiled_code = compile(source_code, "<user_code>", "exec")
         recorder = TraceRecorder(source_code, max_steps=max_trace_steps)
-        execution_namespace = {
-            "__name__": "__submission__",
-            **IMPORT_LIST
-        }
+        execution_namespace = _execution_namespace(data_structures)
 
         with recorder, contextlib.redirect_stdout(
             _LimitedOutput(MAX_USER_OUTPUT_BYTES)
@@ -131,6 +181,7 @@ def run_traces(
     class_name: str,
     function_name: str,
     max_trace_steps: int = 1000,
+    data_structures: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     if not isinstance(test_cases, list):
         raise ValueError("testCases must be an array")
@@ -146,6 +197,7 @@ def run_traces(
             class_name=class_name,
             function_name=function_name,
             max_trace_steps=max_trace_steps,
+            data_structures=data_structures,
         )
         result["testCaseId"] = str(test_case.get("id", index))
         results.append(result)
@@ -158,6 +210,7 @@ def run_submission(
     test_cases: list[dict[str, Any]],
     class_name: str,
     function_name: str,
+    data_structures: list[str] | None = None,
 ) -> dict[str, Any]:
     """Execute a class-based Python solution against named or positional inputs."""
     # Check that inputs are valid
@@ -208,8 +261,7 @@ def run_submission(
                 raise compile_error
 
             namespace: dict[str, Any] = {
-                "__name__": "__submission__",
-                "List": List,
+                **_execution_namespace(data_structures or []),
             }
             with contextlib.redirect_stdout(captured_stdout):
                 exec(compiled_code, namespace)
@@ -224,9 +276,9 @@ def run_submission(
                     raise TypeError(f"{class_name}.{function_name} is not callable")
 
                 actual_output = (
-                    function(**inputs)
+                    function(**_prepare_inputs(inputs, data_structures or []))
                     if isinstance(inputs, dict)
-                    else function(*inputs)
+                    else function(*_prepare_inputs(inputs, data_structures or []))
                 )
 
             passed = _same_json_value(actual_output, expected_output)
@@ -273,6 +325,7 @@ def run_single_test(
     test_case: dict[str, Any],
     class_name: str,
     function_name: str,
+    data_structures: list[str] | None = None,
 ) -> dict[str, Any]:
     """Execute one custom test case without returning suite grading details."""
     if not isinstance(test_case, Mapping):
@@ -294,6 +347,7 @@ def run_single_test(
         ],
         class_name=class_name,
         function_name=function_name,
+        data_structures=data_structures,
     )["results"][0]
 
     response = {

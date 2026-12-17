@@ -6,6 +6,7 @@ interface ExecutionPayloadBase {
     sourceCode: string;
     className: string;
     functionName: string;
+    dataStructures?: string[];
 }
 
 export interface GradeExecutionPayload extends ExecutionPayloadBase {
