@@ -19,6 +19,30 @@ export type VariableValue =
 
 export type VariablesMap = Record<string, VariableValue>;
 
+export interface TreeSnapshotRoot {
+  variable: string;
+  rootId: string;
+  isParameter: boolean;
+}
+
+export interface TreeSnapshotNode {
+  id: string;
+  value: VariableValue;
+}
+
+export interface TreeSnapshotEdge {
+  id: string;
+  from: string;
+  to: string;
+  label: "left" | "right";
+}
+
+export interface TreeSnapshot {
+  roots: TreeSnapshotRoot[];
+  nodes: TreeSnapshotNode[];
+  edges: TreeSnapshotEdge[];
+}
+
 export interface TraceStep {
   step: number;
   event: TraceEventType;
@@ -30,4 +54,5 @@ export interface TraceStep {
   changedVariables: string[];
   target?: string | null;
   return_value?: unknown;
+  treeSnapshot?: TreeSnapshot;
 }

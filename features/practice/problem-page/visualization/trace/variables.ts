@@ -1,4 +1,11 @@
-import type { VariableValue, VariablesMap } from "@/lib/trace-types";
+import type { TraceStep, VariableValue, VariablesMap } from "@/lib/trace-types";
+
+export function isTreeNodeVariable(
+  step: Pick<TraceStep, "treeSnapshot">,
+  name: string,
+): boolean {
+  return step.treeSnapshot?.roots.some((root) => root.variable === name) ?? false;
+}
 
 export function getDisplayVariables(
   variables: VariablesMap | null | undefined,

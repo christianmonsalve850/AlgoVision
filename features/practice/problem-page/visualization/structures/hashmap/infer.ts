@@ -1,7 +1,7 @@
 import type { TraceStep } from "@/lib/trace-types";
 import type { AccessEvent } from "../../access-events/types";
 import type { HashMapVisualizerConfig } from "../../registry/types";
-import { getDisplayVariables } from "../../trace/variables";
+import { getDisplayVariables, isTreeNodeVariable } from "../../trace/variables";
 import type { StructureInterpreter } from "../interpreter";
 
 export function inferHashMapVisualizers(
@@ -9,7 +9,14 @@ export function inferHashMapVisualizers(
   events: AccessEvent[],
 ): HashMapVisualizerConfig[] {
   return getDisplayVariables(step.variables).flatMap(([name, value]) => {
-    if (value === null || typeof value !== "object" || Array.isArray(value)) return [];
+    if (
+      value === null ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      isTreeNodeVariable(step, name)
+    ) {
+      return [];
+    }
     const accesses = events.filter(
       (event) => event.structure.kind === "hashmap" && event.structure.name === name,
     );

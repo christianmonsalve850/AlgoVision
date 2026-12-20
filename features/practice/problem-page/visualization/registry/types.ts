@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import type { VariableValue } from "@/lib/trace-types";
+import type { TreeSnapshot, VariableValue } from "@/lib/trace-types";
 import type {
   ArrayPointer,
   HashMapPointer,
   Pointer,
+  TreePointer,
 } from "../types";
 
 export type VisualizerType = "array" | "hashmap" | "tree" | "graph" | "unknown";
@@ -35,10 +36,10 @@ export interface TreeVisualizerConfig {
   name: string;
   type: "tree";
   props: {
-    rootKey: string;
-    nodes?: VariableValue;
-    highlightNodes?: string[];
-    pointers?: Pointer[];
+    snapshot: TreeSnapshot;
+    pointers: TreePointer[];
+    highlightedNodeIds: string[];
+    highlightedEdgeIds: string[];
   };
 }
 
