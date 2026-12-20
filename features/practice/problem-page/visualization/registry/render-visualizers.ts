@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrayVisualizer } from "../components/visualizers/array-visualizer";
 import { HashTableVisualizer } from "../components/visualizers/hash-table-visualizer";
+import { TreeVisualizer } from "../components/visualizers/tree-visualizer";
 import type { RenderedVisualizer } from "./types";
 import type { TraceStep } from "@/lib/trace-types";
 import { buildVisualizers } from "./build-visualizers";
@@ -27,6 +28,14 @@ export function renderVisualizers(
         name: visualizer.name,
         type: visualizer.type,
         visualization: React.createElement(HashTableVisualizer, visualizer.props),
+      });
+      continue;
+    }
+    if (visualizer.type === "tree") {
+      rendered.push({
+        name: visualizer.name,
+        type: visualizer.type,
+        visualization: React.createElement(TreeVisualizer, visualizer.props),
       });
     }
   }

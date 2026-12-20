@@ -45,4 +45,10 @@ export interface HashMapPointer {
   color?: PointerColor;
 }
 
+export interface TreePointer {
+  name: string;
+  nodeId: string;
+  color?: PointerColor;
+}
+
 export type Pointer = ArrayPointer;
