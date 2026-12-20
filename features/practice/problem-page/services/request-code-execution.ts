@@ -1,5 +1,5 @@
 import type { UseCodeExecuterOptions, SubmissionExecutionSummary, SubmitExecutionOptions, TraceApiCaseResult, RunExecutionOptions } from "@/app/types/api-types";
-import type { TraceStep } from "@/lib/trace-types";
+import type { TraceStep, TreeSnapshot } from "@/lib/trace-types";
 import type { TraceCaseResult } from "@/lib/docker-runner/types";
 import { parseSubmissionSummary } from "@/lib/api-response-parsers";
 
@@ -40,7 +40,38 @@ function isTraceStep(value: unknown): value is TraceStep {
         isRecord(value.variables) &&
         Object.values(value.variables).every(isVariableValue) &&
         Array.isArray(value.changedVariables) &&
-        value.changedVariables.every((name) => typeof name === "string")
+        value.changedVariables.every((name) => typeof name === "string") &&
+        (value.treeSnapshot === undefined || isTreeSnapshot(value.treeSnapshot))
+    );
+}
+
+function isTreeSnapshot(value: unknown): value is TreeSnapshot {
+    return (
+        isRecord(value) &&
+        Array.isArray(value.roots) &&
+        value.roots.every(
+            (root) =>
+                isRecord(root) &&
+                typeof root.variable === "string" &&
+                typeof root.rootId === "string",
+        ) &&
+        Array.isArray(value.nodes) &&
+        value.nodes.every(
+            (node) =>
+                isRecord(node) &&
+                typeof node.id === "string" &&
+                Object.hasOwn(node, "value") &&
+                isVariableValue(node.value),
+        ) &&
+        Array.isArray(value.edges) &&
+        value.edges.every(
+            (edge) =>
+                isRecord(edge) &&
+                typeof edge.id === "string" &&
+                typeof edge.from === "string" &&
+                typeof edge.to === "string" &&
+                (edge.label === "left" || edge.label === "right"),
+        )
     );
 }
 

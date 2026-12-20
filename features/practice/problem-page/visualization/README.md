@@ -60,3 +60,25 @@ Language selection is centralized in the registry; when trace steps carry an
 explicit language identifier, route to the matching adapter there. Add a
 structure by implementing an interpreter and registering it; add a language by
 implementing its adapter and syntax-specific extraction modules.
+
+## Tree snapshots
+
+For tree-tagged Python problems, every emitted trace step includes a full
+`treeSnapshot`:
+
+```ts
+{
+  roots: [{ variable: "root", rootId: "node-1" }],
+  nodes: [
+    { id: "node-1", value: 8 },
+    { id: "node-2", value: 4 }
+  ],
+  edges: [{ id: "node-1:left", from: "node-1", to: "node-2", label: "left" }]
+}
+```
+
+`roots` maps each local variable holding a `TreeNode` to its root ID, so calls
+with multiple tree arguments can be represented in one snapshot. `nodes` and
+`edges` contain the complete reachable structure for that step. Node IDs stay
+stable for one testcase trace and values are copied when the snapshot is
+captured, so later mutations do not rewrite earlier steps.

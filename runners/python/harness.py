@@ -169,7 +169,14 @@ def run_trace(
     try:
         inputs = _prepare_inputs(inputs, data_structures)
         compiled_code = compile(source_code, "<user_code>", "exec")
-        recorder = TraceRecorder(source_code, max_steps=max_trace_steps)
+        is_tree_problem = any(
+            value.lower() == "tree" for value in data_structures
+        )
+        recorder = TraceRecorder(
+            source_code,
+            max_steps=max_trace_steps,
+            tree_node_type=TreeNode if is_tree_problem else None,
+        )
         execution_namespace = _execution_namespace(data_structures)
 
         with recorder, contextlib.redirect_stdout(
