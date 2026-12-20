@@ -1,6 +1,6 @@
 import type { TraceStep } from "@/lib/trace-types";
 import type { AccessEvent } from "../../access-events/types";
-import { getDisplayVariables } from "../../trace/variables";
+import { getDisplayVariables, isTreeNodeVariable } from "../../trace/variables";
 import type { LanguageAdapter } from "../adapter";
 import { extractArrayAccessEvents } from "./structures/array/access-events";
 import { extractHashMapAccessEvents } from "./structures/hashmap/access-events";
@@ -14,7 +14,12 @@ export class PythonAdapter implements LanguageAdapter {
       if (Array.isArray(value) && value.every((entry) => typeof entry === "number")) {
         return extractArrayAccessEvents(step, name);
       }
-      if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      if (
+        value !== null &&
+        typeof value === "object" &&
+        !Array.isArray(value) &&
+        !isTreeNodeVariable(step, name)
+      ) {
         return extractHashMapAccessEvents(step, name);
       }
       return [];
