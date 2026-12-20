@@ -15,10 +15,10 @@ interface NodePosition {
   y: number;
 }
 
-const NODE_RADIUS = 21;
-const HORIZONTAL_GAP = 72;
-const VERTICAL_GAP = 88;
-const PADDING = 38;
+const NODE_RADIUS = 18;
+const HORIZONTAL_GAP = 40;
+const VERTICAL_GAP = 65;
+const PADDING = 20;
 
 const POINTER_TEXT_CLASSES: Record<NonNullable<TreePointer["color"]>, string> = {
   purple: "text-purple-500",
@@ -87,10 +87,24 @@ function getLayout(snapshot: TreeSnapshot) {
     if (!positions.has(node.id)) place(node.id, 0);
   }
 
+  const width = Math.max(180, nextX + PADDING);
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  for (const position of positions.values()) {
+    minX = Math.min(minX, position.x);
+    maxX = Math.max(maxX, position.x);
+  }
+  const horizontalOffset = positions.size > 0
+    ? (width - (maxX - minX)) / 2 - minX
+    : 0;
+  for (const position of positions.values()) {
+    position.x += horizontalOffset;
+  }
+
   return {
     nodesById,
     positions,
-    width: Math.max(180, nextX + PADDING),
+    width,
     height: Math.max(132, PADDING * 2 + 24 + maxDepth * VERTICAL_GAP),
   };
 }
@@ -120,10 +134,10 @@ export function TreeVisualizer({
   const highlightedEdges = new Set(highlightedEdgeIds);
 
   return (
-    <div className="h-full w-full overflow-auto">
+    <div className="flex h-full w-full overflow-auto">
       <svg
         aria-label="Binary tree snapshot"
-        className="text-foreground"
+        className="m-auto shrink-0 text-foreground"
         height={height}
         role="img"
         viewBox={`0 0 ${width} ${height}`}

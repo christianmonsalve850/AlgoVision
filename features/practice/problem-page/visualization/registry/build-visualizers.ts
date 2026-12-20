@@ -2,7 +2,7 @@ import type { TraceStep } from "@/lib/trace-types";
 import { pythonAdapter } from "../languages/python";
 import { arrayInterpreter } from "../structures/array/infer";
 import { hashMapInterpreter } from "../structures/hashmap/infer";
-import { inferTreeVisualizer } from "../structures/tree/infer";
+import { inferTreeVisualizers } from "../structures/tree/infer";
 import type { VisualizerConfig } from "./types";
 
 export function buildVisualizers(step: TraceStep): VisualizerConfig[] {
@@ -13,8 +13,7 @@ export function buildVisualizers(step: TraceStep): VisualizerConfig[] {
   ];
   const expression = (step.expression ?? "").toLowerCase();
 
-  const treeVisualizer = inferTreeVisualizer(step);
-  if (treeVisualizer) visualizers.push(treeVisualizer);
+  visualizers.push(...inferTreeVisualizers(step));
 
   if (
     !step.treeSnapshot &&

@@ -53,7 +53,8 @@ function isTreeSnapshot(value: unknown): value is TreeSnapshot {
             (root) =>
                 isRecord(root) &&
                 typeof root.variable === "string" &&
-                typeof root.rootId === "string",
+                typeof root.rootId === "string" &&
+                typeof root.isParameter === "boolean",
         ) &&
         Array.isArray(value.nodes) &&
         value.nodes.every(

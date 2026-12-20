@@ -68,7 +68,7 @@ For tree-tagged Python problems, every emitted trace step includes a full
 
 ```ts
 {
-  roots: [{ variable: "root", rootId: "node-1" }],
+  roots: [{ variable: "root", rootId: "node-1", isParameter: true }],
   nodes: [
     { id: "node-1", value: 8 },
     { id: "node-2", value: 4 }
@@ -77,8 +77,12 @@ For tree-tagged Python problems, every emitted trace step includes a full
 }
 ```
 
-`roots` maps each local variable holding a `TreeNode` to its root ID, so calls
-with multiple tree arguments can be represented in one snapshot. `nodes` and
-`edges` contain the complete reachable structure for that step. Node IDs stay
-stable for one testcase trace and values are copied when the snapshot is
-captured, so later mutations do not rewrite earlier steps.
+`roots` maps each local variable holding a `TreeNode` to its node ID and marks
+function parameters. `nodes` and `edges` contain the complete reachable
+structure for that step. Node IDs stay stable for one testcase trace and values
+are copied when the snapshot is captured, so later mutations do not rewrite
+earlier steps. The visualizer uses tree parameters and independent roots to
+render separate tree windows, while other local node variables appear as
+pointers within those windows. Tree nodes returned directly from a method are
+included as a `return` reference, allowing newly returned roots to get their
+own window when they are independent trees.

@@ -22,6 +22,7 @@ export type VariablesMap = Record<string, VariableValue>;
 export interface TreeSnapshotRoot {
   variable: string;
   rootId: string;
+  isParameter: boolean;
 }
 
 export interface TreeSnapshotNode {

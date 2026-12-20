@@ -65,18 +65,79 @@ function getTreeAccessHighlights(step: TraceStep, snapshot: TreeSnapshot) {
   };
 }
 
-export function inferTreeVisualizer(step: TraceStep): TreeVisualizerConfig | null {
-  const snapshot = step.treeSnapshot;
-  if (!snapshot) return null;
+function getReachableNodeIds(rootId: string, snapshot: TreeSnapshot) {
+  const edgesBySource = new Map<string, string[]>();
+  for (const edge of snapshot.edges) {
+    const targets = edgesBySource.get(edge.from) ?? [];
+    targets.push(edge.to);
+    edgesBySource.set(edge.from, targets);
+  }
 
-  const highlights = getTreeAccessHighlights(step, snapshot);
+  const reachable = new Set<string>();
+  const pending = [rootId];
+  while (pending.length > 0) {
+    const nodeId = pending.pop();
+    if (!nodeId || reachable.has(nodeId)) continue;
+    reachable.add(nodeId);
+    pending.push(...(edgesBySource.get(nodeId) ?? []));
+  }
+  return reachable;
+}
+
+function splitTreeSnapshot(snapshot: TreeSnapshot, rootId: string): TreeSnapshot {
+  const nodeIds = getReachableNodeIds(rootId, snapshot);
   return {
-    name: "tree",
-    type: "tree",
-    props: {
-      snapshot,
-      pointers: getTreePointers(snapshot),
-      ...highlights,
-    },
+    roots: snapshot.roots.filter((root) => nodeIds.has(root.rootId)),
+    nodes: snapshot.nodes.filter((node) => nodeIds.has(node.id)),
+    edges: snapshot.edges.filter(
+      (edge) => nodeIds.has(edge.from) && nodeIds.has(edge.to),
+    ),
   };
+}
+
+function getTreeInstances(snapshot: TreeSnapshot) {
+  const nodeIds = new Set(snapshot.nodes.map((node) => node.id));
+  const parameterRoots = snapshot.roots
+    .filter((root) => root.isParameter && nodeIds.has(root.rootId))
+    .map((root) => ({ rootId: root.rootId, name: root.variable }));
+  const parameterRootIds = new Set(parameterRoots.map((root) => root.rootId));
+  const incomingNodeIds = new Set(snapshot.edges.map((edge) => edge.to));
+  const independentRoots = snapshot.nodes
+    .filter(
+      (node) =>
+        !incomingNodeIds.has(node.id) && !parameterRootIds.has(node.id),
+    )
+    .map((node) => ({
+      rootId: node.id,
+      name:
+        snapshot.roots.find((root) => root.rootId === node.id)?.variable ??
+        `tree-${parameterRoots.length + 1}`,
+    }));
+
+  const instances = [...parameterRoots, ...independentRoots];
+  if (instances.length > 0 || snapshot.nodes.length === 0) return instances;
+
+  const fallbackRoot = snapshot.nodes.find(
+    (node) => !incomingNodeIds.has(node.id),
+  ) ?? snapshot.nodes[0];
+  return [{ rootId: fallbackRoot.id, name: "tree" }];
+}
+
+export function inferTreeVisualizers(step: TraceStep): TreeVisualizerConfig[] {
+  const snapshot = step.treeSnapshot;
+  if (!snapshot) return [];
+
+  return getTreeInstances(snapshot).map(({ rootId, name }) => {
+    const treeSnapshot = splitTreeSnapshot(snapshot, rootId);
+    const highlights = getTreeAccessHighlights(step, treeSnapshot);
+    return {
+      name,
+      type: "tree",
+      props: {
+        snapshot: treeSnapshot,
+        pointers: getTreePointers(treeSnapshot),
+        ...highlights,
+      },
+    };
+  });
 }

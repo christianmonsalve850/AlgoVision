@@ -63,7 +63,10 @@ class TraceRecorder:
         if self._should_skip_class_definition(frame, event, expression):
             return self._trace
 
-        tree_snapshot = self._capture_tree_snapshot(frame)
+        tree_snapshot = self._capture_tree_snapshot(
+            frame,
+            return_value=argument if event == "return" else None,
+        )
         variables = self._capture_variables(frame)
         self._sync_last_step_variables(variables, tree_snapshot)
 
@@ -179,7 +182,11 @@ class TraceRecorder:
         self._tree_node_ids[identity] = (node, node_id)
         return node_id
 
-    def _capture_tree_snapshot(self, frame: FrameType) -> dict[str, Any] | None:
+    def _capture_tree_snapshot(
+        self,
+        frame: FrameType,
+        return_value: Any = None,
+    ) -> dict[str, Any] | None:
         tree_node_type = self._tree_node_type
         if tree_node_type is None:
             return None
@@ -189,8 +196,18 @@ class TraceRecorder:
             for name, value in frame.f_locals.items()
             if isinstance(value, tree_node_type)
         ]
+        if isinstance(return_value, tree_node_type):
+            tree_values.append(("return", return_value))
+        parameter_count = (
+            frame.f_code.co_argcount + frame.f_code.co_kwonlyargcount
+        )
+        parameter_names = set(frame.f_code.co_varnames[:parameter_count])
         roots = [
-            {"variable": name, "rootId": self._get_tree_node_id(value)}
+            {
+                "variable": name,
+                "rootId": self._get_tree_node_id(value),
+                "isParameter": name in parameter_names,
+            }
             for name, value in tree_values
         ]
         nodes_by_id: dict[str, dict[str, Any]] = {}
