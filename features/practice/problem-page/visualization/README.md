@@ -96,4 +96,5 @@ stored once, including an undirected connection, and `from` and `to` provide its
 endpoints. Nodes have stable IDs and may include a display `label` and copied
 `value`. Edges may include a display `label` and numeric `weight`. Roots map
 variables and frames to node IDs, following the same reference fields used by
-tree snapshots. `isNew` marks nodes introduced in that snapshot.
+tree snapshots. `frames` can record the active call stack using the existing
+`TreeSnapshotFrame` shape. `isNew` marks nodes introduced in that snapshot.

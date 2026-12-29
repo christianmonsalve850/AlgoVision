@@ -83,6 +83,7 @@ export interface GraphSnapshot {
   roots: GraphSnapshotRoot[];
   nodes: GraphSnapshotNode[];
   edges: GraphSnapshotEdge[];
+  frames?: TreeSnapshotFrame[];
 }
 
 export interface TraceStep {
