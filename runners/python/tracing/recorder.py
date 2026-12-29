@@ -12,6 +12,8 @@ class TraceRecorder:
         source_code: str,
         max_steps: int = 1000,
         tree_node_type: type[Any] | None = None,
+        graph_node_type: type[Any] | None = None,
+        graph_directed: bool = False,
     ) -> None:
         analysis = StaticAnalyzer.analyze(source_code)
         self.expression_map: dict[int, str] = analysis["expression_map"]
@@ -22,12 +24,22 @@ class TraceRecorder:
         self.call_depth = 0
         self._previous_trace = None
         self._tree_node_type = tree_node_type
+        self._graph_node_type = graph_node_type
+        self._graph_directed = graph_directed
+        self._structure_node_types = tuple(
+            node_type
+            for node_type in (tree_node_type, graph_node_type)
+            if node_type is not None
+        )
         self._tree_node_ids: dict[int, tuple[Any, str]] = {}
         self._next_tree_node_id = 1
         self._frame_ids: dict[int, tuple[FrameType, str]] = {}
         self._next_frame_id = 1
         self._frame_arguments: dict[str, str] = {}
         self._seen_tree_node_ids: set[str] = set()
+        self._graph_node_ids: dict[int, tuple[Any, str]] = {}
+        self._next_graph_node_id = 1
+        self._seen_graph_node_ids: set[str] = set()
 
     def __enter__(self) -> "TraceRecorder":
         self._previous_trace = sys.gettrace()
@@ -72,23 +84,36 @@ class TraceRecorder:
             return_value=argument if event == "return" else None,
             is_returning=event == "return",
         )
+        graph_snapshot = self._capture_graph_snapshot(
+            frame,
+            return_value=argument if event == "return" else None,
+            is_returning=event == "return",
+        )
         variables = self._capture_variables(frame)
         # A call event belongs to a new frame. Syncing the previous step here
-        # would replace the caller's variables and tree snapshot with the
+        # would replace the caller's variables and structure snapshot with the
         # callee's locals, which is especially visible during recursion.
         if event != "call":
             self._sync_last_step_variables(
                 variables,
                 tree_snapshot if event != "return" else None,
+                graph_snapshot if event != "return" else None,
             )
 
         if event == "line":
-            self._record_line_event(frame, expression, variables, tree_snapshot)
+            self._record_line_event(
+                frame, expression, variables, tree_snapshot, graph_snapshot
+            )
         elif event == "call":
             if expression or frame.f_code.co_name != "<module>":
                 self.call_depth += 1
                 self._emit_event(
-                    "call", frame, expression, variables, tree_snapshot=tree_snapshot
+                    "call",
+                    frame,
+                    expression,
+                    variables,
+                    tree_snapshot=tree_snapshot,
+                    graph_snapshot=graph_snapshot,
                 )
         elif event == "return":
             if frame.f_code.co_name != "<module>":
@@ -99,6 +124,7 @@ class TraceRecorder:
                     variables,
                     {"return_value": self._copy_variable_value(argument)},
                     tree_snapshot,
+                    graph_snapshot,
                 )
             self.call_depth = max(0, self.call_depth - 1)
         elif event == "exception":
@@ -115,6 +141,7 @@ class TraceRecorder:
                     }
                 },
                 tree_snapshot,
+                graph_snapshot,
             )
 
         return self._trace
@@ -125,6 +152,7 @@ class TraceRecorder:
         expression: str,
         variables: dict[str, Any],
         tree_snapshot: dict[str, Any] | None,
+        graph_snapshot: dict[str, Any] | None,
     ) -> None:
         metadata = self.line_metadata.get(frame.f_lineno)
         if metadata is not None:
@@ -142,6 +170,7 @@ class TraceRecorder:
                     variables,
                     extra_payload,
                     tree_snapshot,
+                    graph_snapshot,
                 )
             return
 
@@ -155,7 +184,12 @@ class TraceRecorder:
 
         if not expression.startswith("def "):
             self._emit_event(
-                "line", frame, expression, variables, tree_snapshot=tree_snapshot
+                "line",
+                frame,
+                expression,
+                variables,
+                tree_snapshot=tree_snapshot,
+                graph_snapshot=graph_snapshot,
             )
 
     def _emit_event(
@@ -166,6 +200,7 @@ class TraceRecorder:
         variables: dict[str, Any],
         extra_payload: dict[str, Any] | None = None,
         tree_snapshot: dict[str, Any] | None = None,
+        graph_snapshot: dict[str, Any] | None = None,
     ) -> None:
         step = {
             "step": len(self.trace) + 1,
@@ -181,6 +216,8 @@ class TraceRecorder:
             step.update(extra_payload)
         if tree_snapshot is not None:
             step["treeSnapshot"] = tree_snapshot
+        if graph_snapshot is not None:
+            step["graphSnapshot"] = graph_snapshot
         self.trace.append(step)
 
     def _get_tree_node_id(self, node: Any) -> str:
@@ -289,6 +326,121 @@ class TraceRecorder:
             "frames": frames,
         }
 
+    def _get_graph_node_id(self, node: Any) -> str:
+        identity = id(node)
+        existing = self._graph_node_ids.get(identity)
+        if existing is not None and existing[0] is node:
+            return existing[1]
+
+        node_id = f"graph-node-{self._next_graph_node_id}"
+        self._next_graph_node_id += 1
+        self._graph_node_ids[identity] = (node, node_id)
+        return node_id
+
+    def _capture_graph_snapshot(
+        self,
+        frame: FrameType,
+        return_value: Any = None,
+        is_returning: bool = False,
+    ) -> dict[str, Any] | None:
+        graph_node_type = self._graph_node_type
+        if graph_node_type is None:
+            return None
+
+        stack = []
+        current = frame
+        while current is not None:
+            if (
+                current.f_code.co_filename == "<user_code>"
+                and current.f_code.co_name != "<module>"
+            ):
+                stack.append(current)
+            current = current.f_back
+        stack.reverse()
+
+        frames: list[dict[str, Any]] = []
+        graph_values: list[tuple[str, Any, str, bool, bool]] = []
+        for stack_frame in stack:
+            frame_id = self._get_frame_id(stack_frame)
+            is_active = stack_frame is frame
+            frames.append(
+                {
+                    "id": frame_id,
+                    "function": stack_frame.f_code.co_name,
+                    "arguments": self._get_frame_arguments(stack_frame, frame_id),
+                    "isActive": is_active,
+                    "isReturning": is_active and is_returning,
+                }
+            )
+            parameter_count = (
+                stack_frame.f_code.co_argcount + stack_frame.f_code.co_kwonlyargcount
+            )
+            parameter_names = set(stack_frame.f_code.co_varnames[:parameter_count])
+            for name, value in stack_frame.f_locals.items():
+                if isinstance(value, graph_node_type):
+                    graph_values.append(
+                        (name, value, frame_id, name in parameter_names, is_active)
+                    )
+        if isinstance(return_value, graph_node_type):
+            graph_values.append(
+                ("return", return_value, self._get_frame_id(frame), False, True)
+            )
+
+        roots = [
+            {
+                "variable": name,
+                "rootId": self._get_graph_node_id(value),
+                "isParameter": is_parameter,
+                "frameId": frame_id,
+                "isActive": is_active,
+            }
+            for name, value, frame_id, is_parameter, is_active in graph_values
+        ]
+        nodes_by_id: dict[str, dict[str, Any]] = {}
+        edges_by_id: dict[str, dict[str, Any]] = {}
+        pending = [value for _, value, _, _, _ in graph_values]
+        seen_connections: set[frozenset[str]] = set()
+
+        while pending:
+            node = pending.pop()
+            node_id = self._get_graph_node_id(node)
+            if node_id in nodes_by_id:
+                continue
+
+            nodes_by_id[node_id] = {
+                "id": node_id,
+                "label": str(node.val),
+                "value": self._copy_variable_value(node.val),
+                "isNew": node_id not in self._seen_graph_node_ids,
+            }
+            self._seen_graph_node_ids.add(node_id)
+            for neighbor in node.neighbors:
+                if not isinstance(neighbor, graph_node_type):
+                    continue
+                neighbor_id = self._get_graph_node_id(neighbor)
+                edge_from, edge_to = node_id, neighbor_id
+                if not self._graph_directed:
+                    connection = frozenset((node_id, neighbor_id))
+                    if connection in seen_connections:
+                        continue
+                    seen_connections.add(connection)
+                    edge_from, edge_to = sorted((node_id, neighbor_id))
+                edge_id = f"{edge_from}->{edge_to}"
+                edges_by_id[edge_id] = {
+                    "id": edge_id,
+                    "from": edge_from,
+                    "to": edge_to,
+                }
+                pending.append(neighbor)
+
+        return {
+            "directed": self._graph_directed,
+            "roots": roots,
+            "nodes": list(nodes_by_id.values()),
+            "edges": list(edges_by_id.values()),
+            "frames": frames,
+        }
+
     def _get_frame_id(self, frame: FrameType) -> str:
         identity = id(frame)
         existing = self._frame_ids.get(identity)
@@ -312,7 +464,7 @@ class TraceRecorder:
             if name == "self" or name not in frame.f_locals:
                 continue
             value = frame.f_locals[name]
-            if isinstance(value, self._tree_node_type):
+            if isinstance(value, self._structure_node_types):
                 value = None if value is None else value.val
             arguments.append(str(value))
         label = f"{code.co_name}({', '.join(arguments)})"
@@ -323,6 +475,7 @@ class TraceRecorder:
         self,
         variables: dict[str, Any],
         tree_snapshot: dict[str, Any] | None,
+        graph_snapshot: dict[str, Any] | None,
     ) -> None:
         if not self.trace:
             return
@@ -354,6 +507,18 @@ class TraceRecorder:
                 if node["id"] in first_seen_ids:
                     node["isNew"] = True
             previous_step["treeSnapshot"] = previous_tree_snapshot
+        if graph_snapshot is not None:
+            previous_snapshot = previous_step.get("graphSnapshot")
+            first_seen_ids = {
+                node["id"]
+                for node in (previous_snapshot or {}).get("nodes", [])
+                if node.get("isNew")
+            }
+            previous_graph_snapshot = copy.deepcopy(graph_snapshot)
+            for node in previous_graph_snapshot["nodes"]:
+                if node["id"] in first_seen_ids:
+                    node["isNew"] = True
+            previous_step["graphSnapshot"] = previous_graph_snapshot
 
     def _is_duplicate_line_event(
         self,

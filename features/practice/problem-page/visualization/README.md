@@ -98,3 +98,5 @@ endpoints. Nodes have stable IDs and may include a display `label` and copied
 variables and frames to node IDs, following the same reference fields used by
 tree snapshots. `frames` can record the active call stack using the existing
 `CallStackFrame` shape. `isNew` marks nodes introduced in that snapshot.
+Graph problems use exactly one `graph_directed` or `graph_undirected` data
+structure tag to declare the snapshot's direction.
