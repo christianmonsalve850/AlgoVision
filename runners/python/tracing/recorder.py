@@ -328,6 +328,12 @@ class TraceRecorder:
             return
 
         previous_step = self.trace[-1]
+        # A return step describes the frame at the moment it exits. The next
+        # event belongs to its caller, so syncing it would pair the return
+        # expression with the caller's variables and call stack.
+        if previous_step["event"] == "return":
+            return
+
         previous_variables = previous_step["variables"]
         changed_variables = [
             name
