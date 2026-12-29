@@ -54,7 +54,9 @@ function isTreeSnapshot(value: unknown): value is TreeSnapshot {
                 isRecord(root) &&
                 typeof root.variable === "string" &&
                 typeof root.rootId === "string" &&
-                typeof root.isParameter === "boolean",
+                typeof root.isParameter === "boolean" &&
+                (root.frameId === undefined || typeof root.frameId === "string") &&
+                (root.isActive === undefined || typeof root.isActive === "boolean"),
         ) &&
         Array.isArray(value.nodes) &&
         value.nodes.every(
@@ -62,7 +64,8 @@ function isTreeSnapshot(value: unknown): value is TreeSnapshot {
                 isRecord(node) &&
                 typeof node.id === "string" &&
                 Object.hasOwn(node, "value") &&
-                isVariableValue(node.value),
+                isVariableValue(node.value) &&
+                (node.isNew === undefined || typeof node.isNew === "boolean"),
         ) &&
         Array.isArray(value.edges) &&
         value.edges.every(
@@ -72,7 +75,18 @@ function isTreeSnapshot(value: unknown): value is TreeSnapshot {
                 typeof edge.from === "string" &&
                 typeof edge.to === "string" &&
                 (edge.label === "left" || edge.label === "right"),
-        )
+        ) &&
+        (value.frames === undefined ||
+            (Array.isArray(value.frames) &&
+                value.frames.every(
+                    (frame) =>
+                        isRecord(frame) &&
+                        typeof frame.id === "string" &&
+                        typeof frame.function === "string" &&
+                        typeof frame.arguments === "string" &&
+                        typeof frame.isActive === "boolean" &&
+                        typeof frame.isReturning === "boolean",
+                )))
     );
 }
 

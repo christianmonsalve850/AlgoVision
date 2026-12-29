@@ -24,6 +24,10 @@ class TraceRecorder:
         self._tree_node_type = tree_node_type
         self._tree_node_ids: dict[int, tuple[Any, str]] = {}
         self._next_tree_node_id = 1
+        self._frame_ids: dict[int, tuple[FrameType, str]] = {}
+        self._next_frame_id = 1
+        self._frame_arguments: dict[str, str] = {}
+        self._seen_tree_node_ids: set[str] = set()
 
     def __enter__(self) -> "TraceRecorder":
         self._previous_trace = sys.gettrace()
@@ -66,9 +70,17 @@ class TraceRecorder:
         tree_snapshot = self._capture_tree_snapshot(
             frame,
             return_value=argument if event == "return" else None,
+            is_returning=event == "return",
         )
         variables = self._capture_variables(frame)
-        self._sync_last_step_variables(variables, tree_snapshot)
+        # A call event belongs to a new frame. Syncing the previous step here
+        # would replace the caller's variables and tree snapshot with the
+        # callee's locals, which is especially visible during recursion.
+        if event != "call":
+            self._sync_last_step_variables(
+                variables,
+                tree_snapshot if event != "return" else None,
+            )
 
         if event == "line":
             self._record_line_event(frame, expression, variables, tree_snapshot)
@@ -186,33 +198,63 @@ class TraceRecorder:
         self,
         frame: FrameType,
         return_value: Any = None,
+        is_returning: bool = False,
     ) -> dict[str, Any] | None:
         tree_node_type = self._tree_node_type
         if tree_node_type is None:
             return None
 
-        tree_values = [
-            (name, value)
-            for name, value in frame.f_locals.items()
-            if isinstance(value, tree_node_type)
-        ]
+        stack = []
+        current = frame
+        while current is not None:
+            if (
+                current.f_code.co_filename == "<user_code>"
+                and current.f_code.co_name != "<module>"
+            ):
+                stack.append(current)
+            current = current.f_back
+        stack.reverse()
+
+        frames: list[dict[str, Any]] = []
+        tree_values: list[tuple[str, Any, str, bool, bool]] = []
+        for stack_frame in stack:
+            frame_id = self._get_frame_id(stack_frame)
+            is_active = stack_frame is frame
+            frames.append(
+                {
+                    "id": frame_id,
+                    "function": stack_frame.f_code.co_name,
+                    "arguments": self._get_frame_arguments(stack_frame, frame_id),
+                    "isActive": is_active,
+                    "isReturning": is_active and is_returning,
+                }
+            )
+            parameter_count = (
+                stack_frame.f_code.co_argcount + stack_frame.f_code.co_kwonlyargcount
+            )
+            parameter_names = set(stack_frame.f_code.co_varnames[:parameter_count])
+            for name, value in stack_frame.f_locals.items():
+                if isinstance(value, tree_node_type):
+                    tree_values.append(
+                        (name, value, frame_id, name in parameter_names, is_active)
+                    )
         if isinstance(return_value, tree_node_type):
-            tree_values.append(("return", return_value))
-        parameter_count = (
-            frame.f_code.co_argcount + frame.f_code.co_kwonlyargcount
-        )
-        parameter_names = set(frame.f_code.co_varnames[:parameter_count])
+            tree_values.append(
+                ("return", return_value, self._get_frame_id(frame), False, True)
+            )
         roots = [
             {
                 "variable": name,
                 "rootId": self._get_tree_node_id(value),
-                "isParameter": name in parameter_names,
+                "isParameter": is_parameter,
+                "frameId": frame_id,
+                "isActive": is_active,
             }
-            for name, value in tree_values
+            for name, value, frame_id, is_parameter, is_active in tree_values
         ]
         nodes_by_id: dict[str, dict[str, Any]] = {}
         edges_by_id: dict[str, dict[str, str]] = {}
-        pending = [value for _, value in tree_values]
+        pending = [value for _, value, _, _, _ in tree_values]
 
         while pending:
             node = pending.pop()
@@ -220,10 +262,13 @@ class TraceRecorder:
             if node_id in nodes_by_id:
                 continue
 
+            is_new = node_id not in self._seen_tree_node_ids
             nodes_by_id[node_id] = {
                 "id": node_id,
                 "value": self._copy_variable_value(node.val),
+                "isNew": is_new,
             }
+            self._seen_tree_node_ids.add(node_id)
             for label in ("left", "right"):
                 child = getattr(node, label, None)
                 if not isinstance(child, tree_node_type):
@@ -241,7 +286,38 @@ class TraceRecorder:
             "roots": roots,
             "nodes": list(nodes_by_id.values()),
             "edges": list(edges_by_id.values()),
+            "frames": frames,
         }
+
+    def _get_frame_id(self, frame: FrameType) -> str:
+        identity = id(frame)
+        existing = self._frame_ids.get(identity)
+        if existing is not None and existing[0] is frame:
+            return existing[1]
+        frame_id = f"frame-{self._next_frame_id}"
+        self._next_frame_id += 1
+        self._frame_ids[identity] = (frame, frame_id)
+        return frame_id
+
+    def _get_frame_arguments(self, frame: FrameType, frame_id: str) -> str:
+        existing = self._frame_arguments.get(frame_id)
+        if existing is not None:
+            return existing
+
+        code = frame.f_code
+        parameter_count = code.co_argcount + code.co_kwonlyargcount
+        parameter_names = code.co_varnames[:parameter_count]
+        arguments = []
+        for name in parameter_names:
+            if name == "self" or name not in frame.f_locals:
+                continue
+            value = frame.f_locals[name]
+            if isinstance(value, self._tree_node_type):
+                value = None if value is None else value.val
+            arguments.append(str(value))
+        label = f"{code.co_name}({', '.join(arguments)})"
+        self._frame_arguments[frame_id] = label
+        return label
 
     def _sync_last_step_variables(
         self,
@@ -261,7 +337,17 @@ class TraceRecorder:
         previous_step["variables"] = variables
         previous_step["changedVariables"] = changed_variables
         if tree_snapshot is not None:
-            previous_step["treeSnapshot"] = tree_snapshot
+            previous_snapshot = previous_step.get("treeSnapshot")
+            first_seen_ids = {
+                node["id"]
+                for node in (previous_snapshot or {}).get("nodes", [])
+                if node.get("isNew")
+            }
+            previous_tree_snapshot = copy.deepcopy(tree_snapshot)
+            for node in previous_tree_snapshot["nodes"]:
+                if node["id"] in first_seen_ids:
+                    node["isNew"] = True
+            previous_step["treeSnapshot"] = previous_tree_snapshot
 
     def _is_duplicate_line_event(
         self,

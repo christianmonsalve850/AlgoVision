@@ -6,6 +6,7 @@ import { useTraceStore } from "@/features/practice/problem-page/stores/use-trace
 import { filterUserTrace } from "@/features/practice/problem-page/visualization/trace/filter-user-trace";
 import { renderVisualizers } from "@/features/practice/problem-page/visualization/registry/render-visualizers";
 import { VisualizationPlaceholder } from "@/features/practice/problem-page/visualization/components/common/visualization-placeholder";
+import { RecursionStack } from "@/features/practice/problem-page/visualization/components/common/recursion-stack";
 import type { TraceStep } from "@/lib/trace-types";
 import {
   ArrayViewToggle,
@@ -73,6 +74,9 @@ export function ProblemVisualizationPanel() {
             />
 
             <div className="flex-1 flex flex-col gap-3 w-full min-h-0 overflow-y-auto p-1 rounded-xl bg-background shadow-inner">
+              {currentStep.treeSnapshot?.frames && (
+                <RecursionStack frames={currentStep.treeSnapshot.frames} />
+              )}
               {dataStructures &&
                 dataStructures.length > 0 &&
                 dataStructures.map((dataStructure) => (

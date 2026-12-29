@@ -1,10 +1,20 @@
 import type { TraceStep, VariableValue, VariablesMap } from "@/lib/trace-types";
 
 export function isTreeNodeVariable(
-  step: Pick<TraceStep, "treeSnapshot">,
+  step: Pick<TraceStep, "treeSnapshot" | "variables">,
   name: string,
 ): boolean {
-  return step.treeSnapshot?.roots.some((root) => root.variable === name) ?? false;
+  const value = step.variables[name];
+  const isSerializedTreeNode =
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    value.__class__ === "TreeNode";
+
+  return (
+    (step.treeSnapshot?.roots.some((root) => root.variable === name) ?? false) ||
+    isSerializedTreeNode
+  );
 }
 
 export function getDisplayVariables(

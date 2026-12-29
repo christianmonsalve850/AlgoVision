@@ -81,8 +81,9 @@ For tree-tagged Python problems, every emitted trace step includes a full
 function parameters. `nodes` and `edges` contain the complete reachable
 structure for that step. Node IDs stay stable for one testcase trace and values
 are copied when the snapshot is captured, so later mutations do not rewrite
-earlier steps. The visualizer uses tree parameters and independent roots to
-render separate tree windows, while other local node variables appear as
-pointers within those windows. Tree nodes returned directly from a method are
-included as a `return` reference, allowing newly returned roots to get their
-own window when they are independent trees.
+earlier steps. Tree roots are grouped by variable and rendered in separate
+canvases, so edges stay inside the tree rooted by that variable. Roots from
+recursive frames appear as pointers in the canvas whose reachable structure
+contains them. A returned node is included as a `return` reference and joins
+the `merged` canvas when that variable exists. Node identity stays consistent
+between canvases, while each canvas draws only its own reachable edges.
