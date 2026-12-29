@@ -33,7 +33,7 @@ export interface TreeSnapshotNode {
   isNew?: boolean;
 }
 
-export interface TreeSnapshotFrame {
+export interface CallStackFrame {
   id: string;
   function: string;
   arguments: string;
@@ -52,7 +52,7 @@ export interface TreeSnapshot {
   roots: TreeSnapshotRoot[];
   nodes: TreeSnapshotNode[];
   edges: TreeSnapshotEdge[];
-  frames?: TreeSnapshotFrame[];
+  frames?: CallStackFrame[];
 }
 
 export interface GraphSnapshotRoot {
@@ -83,7 +83,7 @@ export interface GraphSnapshot {
   roots: GraphSnapshotRoot[];
   nodes: GraphSnapshotNode[];
   edges: GraphSnapshotEdge[];
-  frames?: TreeSnapshotFrame[];
+  frames?: CallStackFrame[];
 }
 
 export interface TraceStep {

@@ -1,7 +1,7 @@
-import type { TreeSnapshotFrame } from "@/lib/trace-types";
+import type { CallStackFrame } from "@/lib/trace-types";
 
 interface RecursionStackProps {
-  frames: TreeSnapshotFrame[];
+  frames: CallStackFrame[];
 }
 
 export function RecursionStack({ frames }: RecursionStackProps) {
