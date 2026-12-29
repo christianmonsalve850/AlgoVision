@@ -2,6 +2,16 @@ import json
 
 
 def json_advanced_serializer(obj):
+    if hasattr(obj, "val") and isinstance(getattr(obj, "neighbors", None), list):
+        return {
+            "__class__": obj.__class__.__name__,
+            "__module__": obj.__class__.__module__,
+            "data": {
+                "val": obj.val,
+                "neighbors": [getattr(neighbor, "val", None) for neighbor in obj.neighbors],
+            },
+        }
+
     if hasattr(obj, "__qualname__"):
         return {
             "__type__": "callable",
