@@ -87,3 +87,13 @@ recursive frames appear as pointers in the canvas whose reachable structure
 contains them. A returned node is included as a `return` reference and joins
 the `merged` canvas when that variable exists. Node identity stays consistent
 between canvases, while each canvas draws only its own reachable edges.
+
+## Graph snapshots
+
+Graph trace steps can include a `graphSnapshot` with a `directed` flag, roots,
+nodes, and edges. `directed` applies to every edge in the snapshot. Each edge is
+stored once, including an undirected connection, and `from` and `to` provide its
+endpoints. Nodes have stable IDs and may include a display `label` and copied
+`value`. Edges may include a display `label` and numeric `weight`. Roots map
+variables and frames to node IDs, following the same reference fields used by
+tree snapshots. `isNew` marks nodes introduced in that snapshot.

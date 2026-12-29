@@ -55,6 +55,36 @@ export interface TreeSnapshot {
   frames?: TreeSnapshotFrame[];
 }
 
+export interface GraphSnapshotRoot {
+  variable: string;
+  rootId: string;
+  isParameter: boolean;
+  frameId?: string;
+  isActive?: boolean;
+}
+
+export interface GraphSnapshotNode {
+  id: string;
+  label?: string;
+  value?: VariableValue;
+  isNew?: boolean;
+}
+
+export interface GraphSnapshotEdge {
+  id: string;
+  from: string;
+  to: string;
+  label?: string;
+  weight?: number;
+}
+
+export interface GraphSnapshot {
+  directed: boolean;
+  roots: GraphSnapshotRoot[];
+  nodes: GraphSnapshotNode[];
+  edges: GraphSnapshotEdge[];
+}
+
 export interface TraceStep {
   step: number;
   event: TraceEventType;
@@ -67,4 +97,5 @@ export interface TraceStep {
   target?: string | null;
   return_value?: unknown;
   treeSnapshot?: TreeSnapshot;
+  graphSnapshot?: GraphSnapshot;
 }
