@@ -29,6 +29,12 @@ export function getDisplayVariables(
 export function formatValue(value: VariableValue): string {
   if (value === null) return "null";
   if (typeof value === "object") {
+    if (isSerializedTreeNode(value)) {
+      const nodeValue = value.data?.val;
+      return nodeValue === undefined
+        ? "TreeNode"
+        : `TreeNode(${formatValue(nodeValue)})`;
+    }
     try {
       return JSON.stringify(value);
     } catch {
@@ -41,5 +47,17 @@ export function formatValue(value: VariableValue): string {
 export function getTypeLabel(value: VariableValue): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return "array";
+  if (isSerializedTreeNode(value)) return "Tree";
   return typeof value;
+}
+
+function isSerializedTreeNode(
+  value: VariableValue,
+): value is { __class__: "TreeNode"; data?: { val?: VariableValue } } {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    value.__class__ === "TreeNode"
+  );
 }
