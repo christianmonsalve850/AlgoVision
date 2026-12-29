@@ -87,13 +87,33 @@ function getLayout(snapshot: TreeSnapshot) {
     if (!positions.has(node.id)) place(node.id, 0);
   }
 
-  const width = Math.max(180, nextX + PADDING);
+  const nodesByDepth = [...positions.entries()].sort(
+    ([, first], [, second]) => second.y - first.y,
+  );
+  for (const [nodeId, position] of nodesByDepth) {
+    const left = edgesBySourceAndLabel.get(`${nodeId}:left`);
+    const right = edgesBySourceAndLabel.get(`${nodeId}:right`);
+    const leftPosition = left ? positions.get(left.to) : undefined;
+    const rightPosition = right ? positions.get(right.to) : undefined;
+
+    if (leftPosition && rightPosition) {
+      position.x = (leftPosition.x + rightPosition.x) / 2;
+    } else if (leftPosition) {
+      position.x = leftPosition.x + HORIZONTAL_GAP;
+    } else if (rightPosition) {
+      position.x = rightPosition.x - HORIZONTAL_GAP;
+    }
+  }
+
   let minX = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   for (const position of positions.values()) {
     minX = Math.min(minX, position.x);
     maxX = Math.max(maxX, position.x);
   }
+  const width = positions.size > 0
+    ? Math.max(180, maxX - minX + PADDING * 2)
+    : 180;
   const horizontalOffset = positions.size > 0
     ? (width - (maxX - minX)) / 2 - minX
     : 0;
@@ -105,7 +125,7 @@ function getLayout(snapshot: TreeSnapshot) {
     nodesById,
     positions,
     width,
-    height: Math.max(132, PADDING * 2 + 24 + maxDepth * VERTICAL_GAP),
+    height: Math.max(132, PADDING * 2 + 44 + maxDepth * VERTICAL_GAP),
   };
 }
 
@@ -134,7 +154,7 @@ export function TreeVisualizer({
   const highlightedEdges = new Set(highlightedEdgeIds);
 
   return (
-    <div className="flex h-full w-full overflow-auto">
+    <div className="flex h-full w-full min-w-0 flex-col gap-2 overflow-auto">
       <svg
         aria-label="Binary tree snapshot"
         className="m-auto shrink-0 text-foreground"
@@ -183,29 +203,27 @@ export function TreeVisualizer({
           return (
             <g key={node.id}>
               {nodePointers.map((pointer, index) => {
-                const labelWidth = Math.max(36, pointer.name.length * 7 + 14);
-                const labelY = position.y - NODE_RADIUS - 12 - index * 19;
+                const labelWidth = pointer.name.length * 6 + 8;
+                const labelY = position.y - NODE_RADIUS - 7 - index * 15;
+                const labelX = position.x - labelWidth / 2;
                 return (
                   <g
                     className={POINTER_TEXT_CLASSES[pointer.color ?? "purple"]}
                     key={pointer.name}
                   >
-                    <rect
-                      className="fill-background stroke-current"
-                      height="17"
-                      rx="5"
-                      strokeWidth="1"
-                      width={labelWidth}
-                      x={position.x - labelWidth / 2}
-                      y={labelY}
+                    <circle
+                      className="fill-current"
+                      r="2"
+                      cx={labelX + 3}
+                      cy={labelY - 3}
                     />
                     <text
-                      dominantBaseline="middle"
                       fill="currentColor"
-                      fontSize="10"
-                      textAnchor="middle"
-                      x={position.x}
-                      y={labelY + 8.5}
+                      fontSize="9"
+                      fontWeight="600"
+                      textAnchor="start"
+                      x={labelX + 8}
+                      y={labelY}
                     >
                       {pointer.name}
                     </text>
@@ -216,7 +234,9 @@ export function TreeVisualizer({
                 className={
                   isHighlighted
                     ? "fill-amber-500/20 stroke-amber-500"
-                    : "fill-background stroke-border"
+                    : node.isNew
+                      ? "fill-cyan-500/10 stroke-cyan-500"
+                      : "fill-background stroke-border"
                 }
                 r={NODE_RADIUS}
                 strokeWidth={isHighlighted ? 3 : 1.5}
@@ -233,10 +253,37 @@ export function TreeVisualizer({
               >
                 {getValueLabel(nodesById.get(node.id)?.value)}
               </text>
+              {node.isNew && (
+                <g>
+                  <rect
+                    className="fill-cyan-500/15 stroke-cyan-500"
+                    height="13"
+                    rx="4"
+                    strokeWidth="0.75"
+                    width="30"
+                    x={position.x - 15}
+                    y={position.y + NODE_RADIUS + 4}
+                  />
+                  <text
+                    className="fill-cyan-700"
+                    dominantBaseline="middle"
+                    fontSize="8"
+                    fontWeight="700"
+                    textAnchor="middle"
+                    x={position.x}
+                    y={position.y + NODE_RADIUS + 10.5}
+                  >
+                    NEW
+                  </text>
+                </g>
+              )}
             </g>
           );
         })}
       </svg>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-1 font-mono text-[9px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-cyan-500" />new node</span>
+      </div>
     </div>
   );
 }

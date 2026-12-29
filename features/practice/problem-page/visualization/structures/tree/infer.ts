@@ -21,22 +21,32 @@ function colorForVariable(name: string): PointerColor {
 }
 
 function getTreePointers(snapshot: TreeSnapshot): TreePointer[] {
-  return snapshot.roots.map(({ variable, rootId }) => ({
-    name: variable,
-    nodeId: rootId,
-    color: colorForVariable(variable),
-  }));
+  return snapshot.roots
+    .filter((root) => root.isActive && root.variable !== "return")
+    .map(({ variable, rootId }) => ({
+      name: variable,
+      nodeId: rootId,
+      color: colorForVariable(variable),
+    }));
 }
 
 function getTreeAccessHighlights(step: TraceStep, snapshot: TreeSnapshot) {
   const rootIdsByVariable = new Map(
-    snapshot.roots.map(({ variable, rootId }) => [variable, rootId]),
+    snapshot.roots
+      .filter((root) => root.isActive)
+      .map(({ variable, rootId }) => [variable, rootId]),
   );
   const edgesBySourceAndLabel = new Map(
     snapshot.edges.map((edge) => [`${edge.from}:${edge.label}`, edge]),
   );
   const highlightedNodeIds = new Set<string>();
   const highlightedEdgeIds = new Set<string>();
+
+  for (const [variable, rootId] of rootIdsByVariable) {
+    if (new RegExp(`\\b${variable}\\b`).test(step.expression)) {
+      highlightedNodeIds.add(rootId);
+    }
+  }
 
   for (const match of step.expression.matchAll(TREE_ACCESS_PATTERN)) {
     let nodeId = rootIdsByVariable.get(match[1]);
@@ -65,7 +75,23 @@ function getTreeAccessHighlights(step: TraceStep, snapshot: TreeSnapshot) {
   };
 }
 
-function getReachableNodeIds(rootId: string, snapshot: TreeSnapshot) {
+function getTreeGroupName(
+  variable: string,
+  rootId: string,
+  snapshot: TreeSnapshot,
+) {
+  if (variable === "return") {
+    const aliasedRoot = snapshot.roots.find(
+      (root) => root.variable !== "return" && root.rootId === rootId,
+    );
+    if (aliasedRoot) return aliasedRoot.variable;
+    if (snapshot.roots.some((root) => root.variable === "merged")) return "merged";
+    return "tree";
+  }
+  return variable;
+}
+
+function getReachableNodeIds(rootIds: string[], snapshot: TreeSnapshot) {
   const edgesBySource = new Map<string, string[]>();
   for (const edge of snapshot.edges) {
     const targets = edgesBySource.get(edge.from) ?? [];
@@ -74,7 +100,7 @@ function getReachableNodeIds(rootId: string, snapshot: TreeSnapshot) {
   }
 
   const reachable = new Set<string>();
-  const pending = [rootId];
+  const pending = [...rootIds];
   while (pending.length > 0) {
     const nodeId = pending.pop();
     if (!nodeId || reachable.has(nodeId)) continue;
@@ -84,51 +110,37 @@ function getReachableNodeIds(rootId: string, snapshot: TreeSnapshot) {
   return reachable;
 }
 
-function splitTreeSnapshot(snapshot: TreeSnapshot, rootId: string): TreeSnapshot {
-  const nodeIds = getReachableNodeIds(rootId, snapshot);
+function splitTreeSnapshot(
+  snapshot: TreeSnapshot,
+  rootIds: string[],
+): TreeSnapshot {
+  const nodeIds = getReachableNodeIds(rootIds, snapshot);
   return {
     roots: snapshot.roots.filter((root) => nodeIds.has(root.rootId)),
     nodes: snapshot.nodes.filter((node) => nodeIds.has(node.id)),
     edges: snapshot.edges.filter(
       (edge) => nodeIds.has(edge.from) && nodeIds.has(edge.to),
     ),
+    frames: snapshot.frames,
   };
-}
-
-function getTreeInstances(snapshot: TreeSnapshot) {
-  const nodeIds = new Set(snapshot.nodes.map((node) => node.id));
-  const parameterRoots = snapshot.roots
-    .filter((root) => root.isParameter && nodeIds.has(root.rootId))
-    .map((root) => ({ rootId: root.rootId, name: root.variable }));
-  const parameterRootIds = new Set(parameterRoots.map((root) => root.rootId));
-  const incomingNodeIds = new Set(snapshot.edges.map((edge) => edge.to));
-  const independentRoots = snapshot.nodes
-    .filter(
-      (node) =>
-        !incomingNodeIds.has(node.id) && !parameterRootIds.has(node.id),
-    )
-    .map((node) => ({
-      rootId: node.id,
-      name:
-        snapshot.roots.find((root) => root.rootId === node.id)?.variable ??
-        `tree-${parameterRoots.length + 1}`,
-    }));
-
-  const instances = [...parameterRoots, ...independentRoots];
-  if (instances.length > 0 || snapshot.nodes.length === 0) return instances;
-
-  const fallbackRoot = snapshot.nodes.find(
-    (node) => !incomingNodeIds.has(node.id),
-  ) ?? snapshot.nodes[0];
-  return [{ rootId: fallbackRoot.id, name: "tree" }];
 }
 
 export function inferTreeVisualizers(step: TraceStep): TreeVisualizerConfig[] {
   const snapshot = step.treeSnapshot;
-  if (!snapshot) return [];
+  if (!snapshot || snapshot.nodes.length === 0) return [];
 
-  return getTreeInstances(snapshot).map(({ rootId, name }) => {
-    const treeSnapshot = splitTreeSnapshot(snapshot, rootId);
+  const nodeIds = new Set(snapshot.nodes.map((node) => node.id));
+  const rootIdsByGroup = new Map<string, string[]>();
+  for (const root of snapshot.roots) {
+    if (!nodeIds.has(root.rootId)) continue;
+    const name = getTreeGroupName(root.variable, root.rootId, snapshot);
+    const rootIds = rootIdsByGroup.get(name) ?? [];
+    if (!rootIds.includes(root.rootId)) rootIds.push(root.rootId);
+    rootIdsByGroup.set(name, rootIds);
+  }
+
+  return [...rootIdsByGroup].map(([name, rootIds]) => {
+    const treeSnapshot = splitTreeSnapshot(snapshot, rootIds);
     const highlights = getTreeAccessHighlights(step, treeSnapshot);
     return {
       name,

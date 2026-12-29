@@ -10,6 +10,9 @@ const IGNORED_FUNCTIONS = new Set([
 
 export function filterUserTrace(trace: TraceStep[]): TraceStep[] {
   return trace.filter(
-    (step) => !IGNORED_FUNCTIONS.has(step.function) && step.event !== "exception",
+    (step) =>
+      !IGNORED_FUNCTIONS.has(step.function) &&
+      step.event !== "exception" &&
+      !(step.event === "return" && /^\s*def\s/.test(step.expression)),
   );
 }

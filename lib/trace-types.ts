@@ -23,11 +23,22 @@ export interface TreeSnapshotRoot {
   variable: string;
   rootId: string;
   isParameter: boolean;
+  frameId?: string;
+  isActive?: boolean;
 }
 
 export interface TreeSnapshotNode {
   id: string;
   value: VariableValue;
+  isNew?: boolean;
+}
+
+export interface TreeSnapshotFrame {
+  id: string;
+  function: string;
+  arguments: string;
+  isActive: boolean;
+  isReturning: boolean;
 }
 
 export interface TreeSnapshotEdge {
@@ -41,6 +52,7 @@ export interface TreeSnapshot {
   roots: TreeSnapshotRoot[];
   nodes: TreeSnapshotNode[];
   edges: TreeSnapshotEdge[];
+  frames?: TreeSnapshotFrame[];
 }
 
 export interface TraceStep {
