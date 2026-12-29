@@ -1,7 +1,7 @@
 import type { TraceStep } from "@/lib/trace-types";
 import type { AccessEvent } from "../../access-events/types";
 import type { HashMapVisualizerConfig } from "../../registry/types";
-import { getDisplayVariables, isTreeNodeVariable } from "../../trace/variables";
+import { getDisplayVariables, isSerializedCallable, isTreeNodeVariable } from "../../trace/variables";
 import type { StructureInterpreter } from "../interpreter";
 
 export function inferHashMapVisualizers(
@@ -13,6 +13,7 @@ export function inferHashMapVisualizers(
       value === null ||
       typeof value !== "object" ||
       Array.isArray(value) ||
+      isSerializedCallable(value) ||
       isTreeNodeVariable(step, name)
     ) {
       return [];
