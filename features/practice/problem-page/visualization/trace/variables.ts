@@ -17,6 +17,15 @@ export function isTreeNodeVariable(
   );
 }
 
+export function isSerializedCallable(value: VariableValue): boolean {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    value.__type__ === "callable"
+  );
+}
+
 export function getDisplayVariables(
   variables: VariablesMap | null | undefined,
 ): [string, VariableValue][] {
