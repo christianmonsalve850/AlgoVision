@@ -23,6 +23,12 @@ class TreeNode:
         self.right = right
 
 
+class GraphNode:
+    def __init__(self, val=0, neighbors=None):
+        self.val = val
+        self.neighbors = neighbors if neighbors is not None else []
+
+
 def tree_to_level_order(root: TreeNode) -> list[Any]:
     values = []
     nodes = deque([root])
@@ -46,6 +52,11 @@ def _normalize_actual_output(
 ) -> Any:
     if isinstance(value, TreeNode):
         return tree_to_level_order(value)
+    if "graph" in (item.lower() for item in data_structures):
+        if value is None:
+            return [] if expected_output == [] else None
+        if hasattr(value, "val") and hasattr(value, "neighbors"):
+            return graph_to_adjacency_list(value)
     if (
         value is None
         and expected_output == []
@@ -59,6 +70,8 @@ def _execution_namespace(data_structures: list[str]) -> dict[str, Any]:
     namespace = {"__name__": "__submission__", **IMPORT_LIST}
     if any(value.lower() == "tree" for value in data_structures):
         namespace.update({"TreeNode": TreeNode, "Optional": Optional})
+    if any(value.lower() == "graph" for value in data_structures):
+        namespace.update({"Node": GraphNode, "Optional": Optional, "List": List})
     return namespace
 
 
@@ -87,7 +100,59 @@ def _build_tree(values: Any) -> TreeNode | None:
     return root
 
 
+def _build_graph(adjacency_list: Any) -> GraphNode | None:
+    if adjacency_list is None or adjacency_list == []:
+        return None
+    if not isinstance(adjacency_list, list):
+        raise ValueError("Graph input must be an adjacency-list array")
+
+    nodes = [GraphNode(index + 1) for index in range(len(adjacency_list))]
+    for index, neighbors in enumerate(adjacency_list):
+        if not isinstance(neighbors, list):
+            raise ValueError("Each graph adjacency entry must be an array")
+        for label in neighbors:
+            if (
+                not isinstance(label, int)
+                or isinstance(label, bool)
+                or not 1 <= label <= len(nodes)
+            ):
+                raise ValueError("Graph neighbor labels must be valid 1-based integers")
+            nodes[index].neighbors.append(nodes[label - 1])
+    return nodes[0]
+
+
+def graph_to_adjacency_list(root: Any) -> list[list[int]]:
+    if root is None:
+        return []
+    adjacency_list: list[list[int]] = []
+    visited: set[int] = set()
+    pending = deque([root])
+    while pending:
+        node = pending.popleft()
+        label = node.val
+        if not isinstance(label, int) or label < 1:
+            raise ValueError("Graph node values must be positive integer labels")
+        if label in visited:
+            continue
+        visited.add(label)
+        while len(adjacency_list) < label:
+            adjacency_list.append([])
+        adjacency_list[label - 1] = [neighbor.val for neighbor in node.neighbors]
+        pending.extend(neighbor for neighbor in node.neighbors if neighbor.val not in visited)
+    return adjacency_list
+
+
 def _prepare_inputs(inputs: dict[str, Any] | list[Any], data_structures: list[str]):
+    is_graph_problem = any(value.lower() == "graph" for value in data_structures)
+    if is_graph_problem:
+        if isinstance(inputs, dict):
+            return {
+                key: _build_graph(value) if key == "node" else value
+                for key, value in inputs.items()
+            }
+        if isinstance(inputs, list) and inputs:
+            return [_build_graph(inputs[0]), *inputs[1:]]
+        return inputs
     if not any(value.lower() == "tree" for value in data_structures):
         return inputs
     if isinstance(inputs, dict):
