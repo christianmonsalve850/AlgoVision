@@ -1,5 +1,5 @@
 import type { UseCodeExecuterOptions, SubmissionExecutionSummary, SubmitExecutionOptions, TraceApiCaseResult, RunExecutionOptions } from "@/app/types/api-types";
-import type { TraceStep, TreeSnapshot } from "@/lib/trace-types";
+import type { GraphSnapshot, TraceStep, TreeSnapshot } from "@/lib/trace-types";
 import type { TraceCaseResult } from "@/lib/docker-runner/types";
 import { parseSubmissionSummary } from "@/lib/api-response-parsers";
 
@@ -41,7 +41,55 @@ function isTraceStep(value: unknown): value is TraceStep {
         Object.values(value.variables).every(isVariableValue) &&
         Array.isArray(value.changedVariables) &&
         value.changedVariables.every((name) => typeof name === "string") &&
-        (value.treeSnapshot === undefined || isTreeSnapshot(value.treeSnapshot))
+        (value.treeSnapshot === undefined || isTreeSnapshot(value.treeSnapshot)) &&
+        (value.graphSnapshot === undefined || isGraphSnapshot(value.graphSnapshot))
+    );
+}
+
+function isGraphSnapshot(value: unknown): value is GraphSnapshot {
+    return (
+        isRecord(value) &&
+        typeof value.directed === "boolean" &&
+        Array.isArray(value.roots) &&
+        value.roots.every(
+            (root) =>
+                isRecord(root) &&
+                typeof root.variable === "string" &&
+                typeof root.rootId === "string" &&
+                typeof root.isParameter === "boolean" &&
+                (root.frameId === undefined || typeof root.frameId === "string") &&
+                (root.isActive === undefined || typeof root.isActive === "boolean"),
+        ) &&
+        Array.isArray(value.nodes) &&
+        value.nodes.every(
+            (node) =>
+                isRecord(node) &&
+                typeof node.id === "string" &&
+                (node.label === undefined || typeof node.label === "string") &&
+                isVariableValue(node.value) &&
+                (node.isNew === undefined || typeof node.isNew === "boolean"),
+        ) &&
+        Array.isArray(value.edges) &&
+        value.edges.every(
+            (edge) =>
+                isRecord(edge) &&
+                typeof edge.id === "string" &&
+                typeof edge.from === "string" &&
+                typeof edge.to === "string" &&
+                (edge.label === undefined || typeof edge.label === "string") &&
+                (edge.weight === undefined || typeof edge.weight === "number"),
+        ) &&
+        (value.frames === undefined ||
+            (Array.isArray(value.frames) &&
+                value.frames.every(
+                    (frame) =>
+                        isRecord(frame) &&
+                        typeof frame.id === "string" &&
+                        typeof frame.function === "string" &&
+                        typeof frame.arguments === "string" &&
+                        typeof frame.isActive === "boolean" &&
+                        typeof frame.isReturning === "boolean",
+                )))
     );
 }
 

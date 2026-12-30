@@ -26,7 +26,7 @@ Insert records in this exact order:
    - `function_parameter_defaults`: `jsonb` (Default sample inputs keyed by parameter name — e.g., `{"nums": [2, 7, 11, 15], "target": 9}`)
    - `default_parameter_expected_output`: `jsonb` (Expected output corresponding to function_parameter_defaults — e.g., `[0, 1]`)
    - *(Optional columns if applicable: `lesson_id`, `category`, `slug` — verify exact columns before inserting)*
-   - `data_structures`: `text[]` (List of data structures that are likely to be used for the problem, e.g. `["tree","stack","array"]`)
+   - `data_structures`: `text[]` (List of data structures that are likely to be used for the problem, e.g. `["tree","stack","array","graph","graph_directed", "graph_undirected"]`)
 
 2. **`public.problem_examples`** (References `problems.id`)
    - `problem_id`: `uuid` (Foreign key -> `problems.id`)

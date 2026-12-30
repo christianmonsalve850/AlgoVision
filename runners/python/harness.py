@@ -14,6 +14,11 @@ MAX_USER_OUTPUT_BYTES = 10 * 1024
 IMPORT_LIST = {
     "List": List,
 }
+GRAPH_TAGS = {"graph", "graph_directed", "graph_undirected"}
+
+
+def _is_graph_problem(data_structures: list[str]) -> bool:
+    return any(value.lower() in GRAPH_TAGS for value in data_structures)
 
 
 class TreeNode:
@@ -52,7 +57,7 @@ def _normalize_actual_output(
 ) -> Any:
     if isinstance(value, TreeNode):
         return tree_to_level_order(value)
-    if "graph" in (item.lower() for item in data_structures):
+    if _is_graph_problem(data_structures):
         if value is None:
             return [] if expected_output == [] else None
         if hasattr(value, "val") and hasattr(value, "neighbors"):
@@ -70,7 +75,7 @@ def _execution_namespace(data_structures: list[str]) -> dict[str, Any]:
     namespace = {"__name__": "__submission__", **IMPORT_LIST}
     if any(value.lower() == "tree" for value in data_structures):
         namespace.update({"TreeNode": TreeNode, "Optional": Optional})
-    if any(value.lower() == "graph" for value in data_structures):
+    if _is_graph_problem(data_structures):
         namespace.update({"Node": GraphNode, "Optional": Optional, "List": List})
     return namespace
 
@@ -143,7 +148,7 @@ def graph_to_adjacency_list(root: Any) -> list[list[int]]:
 
 
 def _prepare_inputs(inputs: dict[str, Any] | list[Any], data_structures: list[str]):
-    is_graph_problem = any(value.lower() == "graph" for value in data_structures)
+    is_graph_problem = _is_graph_problem(data_structures)
     if is_graph_problem:
         if isinstance(inputs, dict):
             return {
@@ -230,8 +235,20 @@ def run_trace(
     error = None
     duration = None
     data_structures = data_structures or []
+    normalized_structures = {value.lower() for value in data_structures}
+    graph_directions = normalized_structures & {
+        "graph_directed",
+        "graph_undirected",
+    }
+    is_graph_problem = _is_graph_problem(data_structures)
+    graph_directed = "graph_directed" in graph_directions
 
     try:
+        if is_graph_problem and len(graph_directions) != 1:
+            raise ValueError(
+                "Graph problems require exactly one graph direction tag "
+                "(graph_directed or graph_undirected)"
+            )
         inputs = _prepare_inputs(inputs, data_structures)
         compiled_code = compile(source_code, "<user_code>", "exec")
         is_tree_problem = any(
@@ -241,6 +258,8 @@ def run_trace(
             source_code,
             max_steps=max_trace_steps,
             tree_node_type=TreeNode if is_tree_problem else None,
+            graph_node_type=GraphNode if is_graph_problem else None,
+            graph_directed=graph_directed,
         )
         execution_namespace = _execution_namespace(data_structures)
 
