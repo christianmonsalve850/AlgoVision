@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrayVisualizer } from "../components/visualizers/array-visualizer";
+import { GraphVisualizer } from "../components/visualizers/graph-visualizer";
 import { HashTableVisualizer } from "../components/visualizers/hash-table-visualizer";
 import { TreeVisualizer } from "../components/visualizers/tree-visualizer";
 import type { RenderedVisualizer } from "./types";
@@ -28,6 +29,14 @@ export function renderVisualizers(
         name: visualizer.name,
         type: visualizer.type,
         visualization: React.createElement(HashTableVisualizer, visualizer.props),
+      });
+      continue;
+    }
+    if (visualizer.type === "graph") {
+      rendered.push({
+        name: visualizer.name,
+        type: visualizer.type,
+        visualization: React.createElement(GraphVisualizer, visualizer.props),
       });
       continue;
     }
