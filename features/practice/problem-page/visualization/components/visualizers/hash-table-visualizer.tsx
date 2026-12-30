@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { VariableValue } from "@/lib/trace-types";
 import { ArrowRight } from "lucide-react";
 import type { HashMapPointer } from "@/features/practice/problem-page/visualization/types";
+import { formatValue } from "@/features/practice/problem-page/visualization/trace/variables";
 
 const HASH_TABLE_COLUMN_THRESHOLD = 5;
 
@@ -166,7 +167,7 @@ export function HashTableVisualizer({
                             : "border-border bg-muted hover:border-muted"
                         }`}
                       >
-                        <span className="truncate">{String(value)}</span>
+                        <span className="truncate">{formatValue(value)}</span>
                       </motion.div>
                     </div>
                   </div>

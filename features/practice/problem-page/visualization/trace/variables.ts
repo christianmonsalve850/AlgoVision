@@ -21,17 +21,7 @@ export function isGraphNodeVariable(
   step: Pick<TraceStep, "graphSnapshot" | "variables">,
   name: string,
 ): boolean {
-  const value = step.variables[name];
-  const isSerializedGraphNode =
-    value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    value.__class__ === "GraphNode";
-
-  return (
-    (step.graphSnapshot?.roots.some((root) => root.variable === name) ?? false) ||
-    isSerializedGraphNode
-  );
+  return isSerializedGraphNode(step.variables[name]);
 }
 
 export function isSerializedCallable(value: VariableValue): boolean {
@@ -62,6 +52,12 @@ export function formatValue(value: VariableValue): string {
         ? "TreeNode"
         : `TreeNode(${formatValue(nodeValue)})`;
     }
+    if (isSerializedGraphNode(value)) {
+      const nodeValue = value.data?.val;
+      return nodeValue === undefined
+        ? "Node"
+        : `Node(${formatValue(nodeValue)})`;
+    }
     try {
       return JSON.stringify(value);
     } catch {
@@ -86,5 +82,16 @@ function isSerializedTreeNode(
     typeof value === "object" &&
     !Array.isArray(value) &&
     value.__class__ === "TreeNode"
+  );
+}
+
+function isSerializedGraphNode(
+  value: VariableValue,
+): value is { __class__: "GraphNode"; data?: { val?: VariableValue } } {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    value.__class__ === "GraphNode"
   );
 }
