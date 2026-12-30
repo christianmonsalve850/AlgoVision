@@ -1,16 +1,23 @@
 import type { TraceStep } from "@/lib/trace-types";
 import type { AccessEvent } from "../../access-events/types";
-import { getDisplayVariables, isSerializedCallable, isTreeNodeVariable } from "../../trace/variables";
+import {
+  getDisplayVariables,
+  isGraphNodeVariable,
+  isSerializedCallable,
+  isTreeNodeVariable,
+} from "../../trace/variables";
 import type { LanguageAdapter } from "../adapter";
 import { extractArrayAccessEvents } from "./structures/array/access-events";
+import { extractGraphAccessEvents } from "./structures/graph/access-events";
 import { extractHashMapAccessEvents } from "./structures/hashmap/access-events";
 
 export class PythonAdapter implements LanguageAdapter {
   readonly language = "python";
 
   extractAccessEvents(step: TraceStep): AccessEvent[] {
+    const graphEvents = extractGraphAccessEvents(step);
     const variables = getDisplayVariables(step.variables);
-    return variables.flatMap(([name, value]) => {
+    const collectionEvents = variables.flatMap(([name, value]) => {
       if (Array.isArray(value) && value.every((entry) => typeof entry === "number")) {
         return extractArrayAccessEvents(step, name);
       }
@@ -18,6 +25,7 @@ export class PythonAdapter implements LanguageAdapter {
         value !== null &&
         typeof value === "object" &&
         !Array.isArray(value) &&
+        !isGraphNodeVariable(step, name) &&
         !isSerializedCallable(value) &&
         !isTreeNodeVariable(step, name)
       ) {
@@ -25,6 +33,7 @@ export class PythonAdapter implements LanguageAdapter {
       }
       return [];
     });
+    return [...graphEvents, ...collectionEvents];
   }
 }
 

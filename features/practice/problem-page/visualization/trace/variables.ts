@@ -17,6 +17,23 @@ export function isTreeNodeVariable(
   );
 }
 
+export function isGraphNodeVariable(
+  step: Pick<TraceStep, "graphSnapshot" | "variables">,
+  name: string,
+): boolean {
+  const value = step.variables[name];
+  const isSerializedGraphNode =
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    value.__class__ === "GraphNode";
+
+  return (
+    (step.graphSnapshot?.roots.some((root) => root.variable === name) ?? false) ||
+    isSerializedGraphNode
+  );
+}
+
 export function isSerializedCallable(value: VariableValue): boolean {
   return (
     value !== null &&
