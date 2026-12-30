@@ -10,11 +10,13 @@ import type { LanguageAdapter } from "../adapter";
 import { extractArrayAccessEvents } from "./structures/array/access-events";
 import { extractGraphAccessEvents } from "./structures/graph/access-events";
 import { extractHashMapAccessEvents } from "./structures/hashmap/access-events";
+import { extractTreeAccessEvents } from "./structures/tree/access-events";
 
 export class PythonAdapter implements LanguageAdapter {
   readonly language = "python";
 
   extractAccessEvents(step: TraceStep): AccessEvent[] {
+    const treeEvents = extractTreeAccessEvents(step);
     const graphEvents = extractGraphAccessEvents(step);
     const variables = getDisplayVariables(step.variables);
     const collectionEvents = variables.flatMap(([name, value]) => {
@@ -33,7 +35,7 @@ export class PythonAdapter implements LanguageAdapter {
       }
       return [];
     });
-    return [...graphEvents, ...collectionEvents];
+    return [...treeEvents, ...graphEvents, ...collectionEvents];
   }
 }
 

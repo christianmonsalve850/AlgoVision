@@ -23,6 +23,7 @@ visualization/
         array/          Python array access extraction
         graph/          Python graph access extraction
         hashmap/        Python mapping access extraction
+        tree/           Python tree access extraction
     javascript/        Reserved for a future language adapter
   structures/
     interpreter.ts     Contract for structure-specific event interpreters

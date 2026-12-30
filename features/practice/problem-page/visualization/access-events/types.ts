@@ -13,6 +13,11 @@ export type AccessEvent =
       pointerName?: string;
     }
   | {
+      structure: { name: string; kind: "tree" };
+      operation: AccessOperation;
+      location: { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };
+    }
+  | {
       structure: { name: string; kind: "graph" };
       operation: AccessOperation;
       location: { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };

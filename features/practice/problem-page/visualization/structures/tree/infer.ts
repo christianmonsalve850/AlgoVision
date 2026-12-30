@@ -1,6 +1,8 @@
 import type { TraceStep, TreeSnapshot } from "@/lib/trace-types";
+import type { AccessEvent } from "../../access-events/types";
 import type { PointerColor, TreePointer } from "../../types";
 import type { TreeVisualizerConfig } from "../../registry/types";
+import type { StructureInterpreter } from "../interpreter";
 
 const POINTER_COLORS: PointerColor[] = [
   "purple",
@@ -9,8 +11,6 @@ const POINTER_COLORS: PointerColor[] = [
   "rose",
   "cyan",
 ];
-
-const TREE_ACCESS_PATTERN = /\b([A-Za-z_]\w*)((?:\.(?:left|right|val))+)/g;
 
 function colorForVariable(name: string): PointerColor {
   let hash = 0;
@@ -30,42 +30,18 @@ function getTreePointers(snapshot: TreeSnapshot): TreePointer[] {
     }));
 }
 
-function getTreeAccessHighlights(step: TraceStep, snapshot: TreeSnapshot) {
-  const rootIdsByVariable = new Map(
-    snapshot.roots
-      .filter((root) => root.isActive)
-      .map(({ variable, rootId }) => [variable, rootId]),
-  );
-  const edgesBySourceAndLabel = new Map(
-    snapshot.edges.map((edge) => [`${edge.from}:${edge.label}`, edge]),
-  );
+function getTreeAccessHighlights(snapshot: TreeSnapshot, events: AccessEvent[]) {
+  const nodeIds = new Set(snapshot.nodes.map((node) => node.id));
+  const edgeIds = new Set(snapshot.edges.map((edge) => edge.id));
   const highlightedNodeIds = new Set<string>();
   const highlightedEdgeIds = new Set<string>();
 
-  for (const [variable, rootId] of rootIdsByVariable) {
-    if (new RegExp(`\\b${variable}\\b`).test(step.expression)) {
-      highlightedNodeIds.add(rootId);
-    }
-  }
-
-  for (const match of step.expression.matchAll(TREE_ACCESS_PATTERN)) {
-    let nodeId = rootIdsByVariable.get(match[1]);
-    if (!nodeId) continue;
-
-    const fields = match[2].slice(1).split(".");
-    for (const field of fields) {
-      if (field === "val") {
-        highlightedNodeIds.add(nodeId);
-        continue;
-      }
-
-      const edge = edgesBySourceAndLabel.get(`${nodeId}:${field}`);
-      if (!edge) {
-        highlightedNodeIds.add(nodeId);
-        break;
-      }
-      highlightedEdgeIds.add(edge.id);
-      nodeId = edge.to;
+  for (const event of events) {
+    if (event.structure.kind !== "tree") continue;
+    if (event.location.kind === "node" && nodeIds.has(event.location.nodeId)) {
+      highlightedNodeIds.add(event.location.nodeId);
+    } else if (event.location.kind === "edge" && edgeIds.has(event.location.edgeId)) {
+      highlightedEdgeIds.add(event.location.edgeId);
     }
   }
 
@@ -125,7 +101,10 @@ function splitTreeSnapshot(
   };
 }
 
-export function inferTreeVisualizers(step: TraceStep): TreeVisualizerConfig[] {
+export function inferTreeVisualizers(
+  step: TraceStep,
+  events: AccessEvent[],
+): TreeVisualizerConfig[] {
   const snapshot = step.treeSnapshot;
   if (!snapshot || snapshot.nodes.length === 0) return [];
 
@@ -141,7 +120,7 @@ export function inferTreeVisualizers(step: TraceStep): TreeVisualizerConfig[] {
 
   return [...rootIdsByGroup].map(([name, rootIds]) => {
     const treeSnapshot = splitTreeSnapshot(snapshot, rootIds);
-    const highlights = getTreeAccessHighlights(step, treeSnapshot);
+    const highlights = getTreeAccessHighlights(treeSnapshot, events);
     return {
       name,
       type: "tree",
@@ -153,3 +132,8 @@ export function inferTreeVisualizers(step: TraceStep): TreeVisualizerConfig[] {
     };
   });
 }
+
+export const treeInterpreter: StructureInterpreter<TreeVisualizerConfig> = {
+  kind: "tree",
+  infer: inferTreeVisualizers,
+};
