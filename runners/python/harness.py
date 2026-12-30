@@ -14,7 +14,7 @@ MAX_USER_OUTPUT_BYTES = 10 * 1024
 IMPORT_LIST = {
     "List": List,
 }
-GRAPH_TAGS = {"graph_directed", "graph_undirected"}
+GRAPH_TAGS = {"graph", "graph_directed", "graph_undirected"}
 
 
 def _is_graph_problem(data_structures: list[str]) -> bool:
@@ -241,11 +241,14 @@ def run_trace(
         "graph_undirected",
     }
     is_graph_problem = _is_graph_problem(data_structures)
-    if is_graph_problem and len(graph_directions) != 1:
-        raise ValueError("Graph problems require exactly one graph direction tag")
     graph_directed = "graph_directed" in graph_directions
 
     try:
+        if is_graph_problem and len(graph_directions) != 1:
+            raise ValueError(
+                "Graph problems require exactly one graph direction tag "
+                "(graph_directed or graph_undirected)"
+            )
         inputs = _prepare_inputs(inputs, data_structures)
         compiled_code = compile(source_code, "<user_code>", "exec")
         is_tree_problem = any(
