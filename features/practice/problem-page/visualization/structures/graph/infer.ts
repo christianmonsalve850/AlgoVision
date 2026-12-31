@@ -46,41 +46,45 @@ function getGraphGroupName(
   return variable;
 }
 
-function getReachableNodeIds(rootIds: string[], snapshot: GraphSnapshot) {
+function getConnectedComponents(snapshot: GraphSnapshot) {
   const neighborsByNodeId = new Map<string, string[]>();
   for (const edge of snapshot.edges) {
     const fromNeighbors = neighborsByNodeId.get(edge.from) ?? [];
     fromNeighbors.push(edge.to);
     neighborsByNodeId.set(edge.from, fromNeighbors);
-    if (!snapshot.directed) {
-      const toNeighbors = neighborsByNodeId.get(edge.to) ?? [];
-      toNeighbors.push(edge.from);
-      neighborsByNodeId.set(edge.to, toNeighbors);
-    }
+    const toNeighbors = neighborsByNodeId.get(edge.to) ?? [];
+    toNeighbors.push(edge.from);
+    neighborsByNodeId.set(edge.to, toNeighbors);
   }
 
-  const reachable = new Set<string>();
-  const pending = [...rootIds];
-  while (pending.length > 0) {
-    const nodeId = pending.pop();
-    if (!nodeId || reachable.has(nodeId)) continue;
-    reachable.add(nodeId);
-    pending.push(...(neighborsByNodeId.get(nodeId) ?? []));
+  const componentByNodeId = new Map<string, string>();
+  for (const node of snapshot.nodes) {
+    if (componentByNodeId.has(node.id)) continue;
+    componentByNodeId.set(node.id, node.id);
+    const pending = [node.id];
+    while (pending.length > 0) {
+      const nodeId = pending.pop();
+      if (!nodeId) continue;
+      for (const neighborId of neighborsByNodeId.get(nodeId) ?? []) {
+        if (componentByNodeId.has(neighborId)) continue;
+        componentByNodeId.set(neighborId, node.id);
+        pending.push(neighborId);
+      }
+    }
   }
-  return reachable;
+  return componentByNodeId;
 }
 
 function splitGraphSnapshot(
   snapshot: GraphSnapshot,
-  rootIds: string[],
+  componentNodeIds: Set<string>,
 ): GraphSnapshot {
-  const nodeIds = getReachableNodeIds(rootIds, snapshot);
   return {
     directed: snapshot.directed,
-    roots: snapshot.roots.filter((root) => nodeIds.has(root.rootId)),
-    nodes: snapshot.nodes.filter((node) => nodeIds.has(node.id)),
+    roots: snapshot.roots.filter((root) => componentNodeIds.has(root.rootId)),
+    nodes: snapshot.nodes.filter((node) => componentNodeIds.has(node.id)),
     edges: snapshot.edges.filter(
-      (edge) => nodeIds.has(edge.from) && nodeIds.has(edge.to),
+      (edge) => componentNodeIds.has(edge.from) && componentNodeIds.has(edge.to),
     ),
     frames: snapshot.frames,
   };
@@ -101,18 +105,27 @@ export function inferGraphVisualizers(
       isGraphNodeVariable(step, root.variable),
   );
   const renderableSnapshot = { ...snapshot, roots: graphRoots };
-  const nodeIds = new Set(snapshot.nodes.map((node) => node.id));
-  const rootIdsByGroup = new Map<string, string[]>();
+  const componentByNodeId = getConnectedComponents(snapshot);
+  const rootsByComponent = new Map<string, GraphSnapshot["roots"]>();
   for (const root of graphRoots) {
-    if (!nodeIds.has(root.rootId)) continue;
-    const name = getGraphGroupName(root.variable, root.rootId, renderableSnapshot);
-    const rootIds = rootIdsByGroup.get(name) ?? [];
-    if (!rootIds.includes(root.rootId)) rootIds.push(root.rootId);
-    rootIdsByGroup.set(name, rootIds);
+    const componentId = componentByNodeId.get(root.rootId);
+    if (!componentId) continue;
+    const roots = rootsByComponent.get(componentId) ?? [];
+    roots.push(root);
+    rootsByComponent.set(componentId, roots);
   }
 
-  return [...rootIdsByGroup].map(([name, rootIds]) => {
-    const graphSnapshot = splitGraphSnapshot(renderableSnapshot, rootIds);
+  return [...rootsByComponent].map(([componentId, roots]) => {
+    const componentNodeIds = new Set(
+      [...componentByNodeId]
+        .filter(([, id]) => id === componentId)
+        .map(([nodeId]) => nodeId),
+    );
+    const graphSnapshot = splitGraphSnapshot(
+      { ...renderableSnapshot, roots },
+      componentNodeIds,
+    );
+    const name = getGraphGroupName(roots[0].variable, roots[0].rootId, renderableSnapshot);
     const graphNodeIds = new Set(graphSnapshot.nodes.map((node) => node.id));
     const graphEdgeIds = new Set(graphSnapshot.edges.map((edge) => edge.id));
     const edgesById = new Map(graphSnapshot.edges.map((edge) => [edge.id, edge]));
