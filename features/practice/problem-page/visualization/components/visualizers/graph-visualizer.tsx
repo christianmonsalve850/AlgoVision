@@ -55,13 +55,18 @@ function getLayout(nodes: GraphSnapshotNode[]) {
   const center = { x: width / 2, y: height / 2 };
   const positions = new Map<string, Position>();
 
-  nodes.forEach((node, index) => {
-    const angle = count <= 1 ? -Math.PI / 2 : (2 * Math.PI * index) / count - Math.PI / 2;
-    positions.set(node.id, {
-      x: center.x + radius * Math.cos(angle),
-      y: center.y + radius * Math.sin(angle),
+  [...nodes]
+    .sort((left, right) =>
+      left.id.localeCompare(right.id, undefined, { numeric: true }),
+    )
+    .forEach((node, index) => {
+      const angle =
+        count <= 1 ? -Math.PI / 2 : (2 * Math.PI * index) / count - Math.PI / 2;
+      positions.set(node.id, {
+        x: center.x + radius * Math.cos(angle),
+        y: center.y + radius * Math.sin(angle),
+      });
     });
-  });
 
   return { positions, width, height };
 }
