@@ -2,6 +2,7 @@ import type { GraphSnapshot, TraceStep } from "@/lib/trace-types";
 import type { AccessEvent } from "../../access-events/types";
 import type { GraphVisualizerConfig } from "../../registry/types";
 import type { GraphPointer, PointerColor } from "../../types";
+import { isGraphNodeVariable } from "../../trace/variables";
 import type { StructureInterpreter } from "../interpreter";
 
 const POINTER_COLORS: PointerColor[] = [
@@ -93,18 +94,25 @@ export function inferGraphVisualizers(
   if (!snapshot) return [];
   if (snapshot.nodes.length === 0) return [];
 
+  const graphRoots = snapshot.roots.filter(
+    (root) =>
+      root.variable === "return" ||
+      !Object.hasOwn(step.variables, root.variable) ||
+      isGraphNodeVariable(step, root.variable),
+  );
+  const renderableSnapshot = { ...snapshot, roots: graphRoots };
   const nodeIds = new Set(snapshot.nodes.map((node) => node.id));
   const rootIdsByGroup = new Map<string, string[]>();
-  for (const root of snapshot.roots) {
+  for (const root of graphRoots) {
     if (!nodeIds.has(root.rootId)) continue;
-    const name = getGraphGroupName(root.variable, root.rootId, snapshot);
+    const name = getGraphGroupName(root.variable, root.rootId, renderableSnapshot);
     const rootIds = rootIdsByGroup.get(name) ?? [];
     if (!rootIds.includes(root.rootId)) rootIds.push(root.rootId);
     rootIdsByGroup.set(name, rootIds);
   }
 
   return [...rootIdsByGroup].map(([name, rootIds]) => {
-    const graphSnapshot = splitGraphSnapshot(snapshot, rootIds);
+    const graphSnapshot = splitGraphSnapshot(renderableSnapshot, rootIds);
     const graphNodeIds = new Set(graphSnapshot.nodes.map((node) => node.id));
     const graphEdgeIds = new Set(graphSnapshot.edges.map((edge) => edge.id));
     const edgesById = new Map(graphSnapshot.edges.map((edge) => [edge.id, edge]));
