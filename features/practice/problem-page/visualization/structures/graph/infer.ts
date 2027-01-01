@@ -115,6 +115,8 @@ export function inferGraphVisualizers(
     rootsByComponent.set(componentId, roots);
   }
 
+  const graphGroupNameCounts = new Map<string, number>();
+  const usedGraphGroupNames = new Set<string>();
   return [...rootsByComponent].map(([componentId, roots]) => {
     const componentNodeIds = new Set(
       [...componentByNodeId]
@@ -125,7 +127,20 @@ export function inferGraphVisualizers(
       { ...renderableSnapshot, roots },
       componentNodeIds,
     );
-    const name = getGraphGroupName(roots[0].variable, roots[0].rootId, renderableSnapshot);
+    const baseName = getGraphGroupName(
+      roots[0].variable,
+      roots[0].rootId,
+      renderableSnapshot,
+    );
+    let occurrence = graphGroupNameCounts.get(baseName) ?? 0;
+    let name = baseName;
+    do {
+      occurrence += 1;
+      name = occurrence === 1 ? baseName : `${baseName} (${occurrence})`;
+    } while (usedGraphGroupNames.has(name));
+    graphGroupNameCounts.set(baseName, occurrence);
+    usedGraphGroupNames.add(name);
+
     const graphNodeIds = new Set(graphSnapshot.nodes.map((node) => node.id));
     const graphEdgeIds = new Set(graphSnapshot.edges.map((edge) => edge.id));
     const edgesById = new Map(graphSnapshot.edges.map((edge) => [edge.id, edge]));
