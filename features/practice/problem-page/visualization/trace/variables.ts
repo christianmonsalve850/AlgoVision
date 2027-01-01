@@ -21,7 +21,10 @@ export function isGraphNodeVariable(
   step: Pick<TraceStep, "graphSnapshot" | "variables">,
   name: string,
 ): boolean {
-  return isSerializedGraphNode(step.variables[name]);
+  return (
+    (step.graphSnapshot?.roots.some((root) => root.variable === name) ?? false) ||
+    isSerializedGraphNode(step.variables[name])
+  );
 }
 
 export function isSerializedCallable(value: VariableValue): boolean {
@@ -58,6 +61,9 @@ export function formatValue(value: VariableValue): string {
         ? "Node"
         : `Node(${formatValue(nodeValue)})`;
     }
+    if (containsSerializedGraphNode(value)) {
+      return formatGraphContainer(value);
+    }
     try {
       return JSON.stringify(value);
     } catch {
@@ -71,7 +77,31 @@ export function getTypeLabel(value: VariableValue): string {
   if (value === null) return "null";
   if (Array.isArray(value)) return "array";
   if (isSerializedTreeNode(value)) return "Tree";
+  if (containsSerializedGraphNode(value)) return "Graph";
   return typeof value;
+}
+
+function containsSerializedGraphNode(value: VariableValue): boolean {
+  if (isSerializedGraphNode(value)) return true;
+  if (value === null || typeof value !== "object") return false;
+  const children = Array.isArray(value) ? value : Object.values(value);
+  return children.some(containsSerializedGraphNode);
+}
+
+function formatGraphContainer(value: VariableValue): string {
+  if (isSerializedGraphNode(value)) {
+    const nodeValue = value.data?.val;
+    return nodeValue === undefined ? "Node" : `Node(${formatValue(nodeValue)})`;
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(formatGraphContainer).join(", ")}]`;
+  }
+  if (value !== null && typeof value === "object") {
+    return `{${Object.entries(value)
+      .map(([key, child]) => `${JSON.stringify(key)}: ${formatGraphContainer(child)}`)
+      .join(", ")}}`;
+  }
+  return typeof value === "string" ? JSON.stringify(value) : String(value);
 }
 
 function isSerializedTreeNode(
