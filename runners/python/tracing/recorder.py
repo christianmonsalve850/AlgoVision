@@ -377,9 +377,14 @@ class TraceRecorder:
             )
             parameter_names = set(stack_frame.f_code.co_varnames[:parameter_count])
             for name, value in stack_frame.f_locals.items():
-                if isinstance(value, graph_node_type):
+                graph_nodes = self._collect_graph_nodes(value, graph_node_type, set())
+                seen_node_ids: set[int] = set()
+                for graph_node in graph_nodes:
+                    if id(graph_node) in seen_node_ids:
+                        continue
+                    seen_node_ids.add(id(graph_node))
                     graph_values.append(
-                        (name, value, frame_id, name in parameter_names, is_active)
+                        (name, graph_node, frame_id, name in parameter_names, is_active)
                     )
         if isinstance(return_value, graph_node_type):
             graph_values.append(
@@ -440,6 +445,30 @@ class TraceRecorder:
             "edges": list(edges_by_id.values()),
             "frames": frames,
         }
+
+    def _collect_graph_nodes(
+        self,
+        value: Any,
+        graph_node_type: type[Any],
+        seen_containers: set[int],
+    ) -> list[Any]:
+        if isinstance(value, graph_node_type):
+            return [value]
+        if not isinstance(value, (dict, list, tuple, set, frozenset)):
+            return []
+
+        identity = id(value)
+        if identity in seen_containers:
+            return []
+        seen_containers.add(identity)
+        children = value.values() if isinstance(value, dict) else value
+        return [
+            graph_node
+            for child in children
+            for graph_node in self._collect_graph_nodes(
+                child, graph_node_type, seen_containers
+            )
+        ]
 
     def _get_frame_id(self, frame: FrameType) -> str:
         identity = id(frame)

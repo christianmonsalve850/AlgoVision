@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import type { TreeSnapshot, VariableValue } from "@/lib/trace-types";
+import type { GraphSnapshot, TreeSnapshot, VariableValue } from "@/lib/trace-types";
 import type {
   ArrayPointer,
+  GraphPointer,
   HashMapPointer,
-  Pointer,
   TreePointer,
 } from "../types";
 
@@ -47,10 +47,12 @@ export interface GraphVisualizerConfig {
   name: string;
   type: "graph";
   props: {
-    nodes?: Array<{ id: string; label?: string }>;
-    edges?: Array<{ from: string; to: string }>;
-    highlightedNodes?: string[];
-    pointers?: Pointer[];
+    directed?: boolean;
+    nodes?: GraphSnapshot["nodes"];
+    edges?: GraphSnapshot["edges"];
+    highlightedNodeIds?: string[];
+    highlightedEdgeIds?: string[];
+    pointers?: GraphPointer[];
   };
 }
 

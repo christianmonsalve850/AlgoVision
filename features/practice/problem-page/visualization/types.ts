@@ -51,4 +51,10 @@ export interface TreePointer {
   color?: PointerColor;
 }
 
+export interface GraphPointer {
+  name: string;
+  nodeId: string;
+  color?: PointerColor;
+}
+
 export type Pointer = ArrayPointer;

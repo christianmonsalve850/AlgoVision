@@ -21,12 +21,16 @@ visualization/
       expressions/     Python delimiter, literal, and expression parsing
       structures/
         array/          Python array access extraction
+        graph/          Python graph access extraction
         hashmap/        Python mapping access extraction
+        tree/           Python tree access extraction
     javascript/        Reserved for a future language adapter
   structures/
     interpreter.ts     Contract for structure-specific event interpreters
     array/              Array event interpretation and visualizer config creation
+    graph/              Graph access interpretation and visualizer config creation
     hashmap/            Hash map event interpretation and visualizer config creation
+    tree/               Tree snapshot interpretation and visualizer config creation
   registry/             Select adapters/interpreters and render visualizer configs
   trace/                Language-independent trace filtering and variable formatting
 ```
